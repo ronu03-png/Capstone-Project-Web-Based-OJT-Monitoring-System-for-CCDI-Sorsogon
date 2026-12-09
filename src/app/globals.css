@@ -8,10 +8,10 @@
   --ccdi-primary-dark: #123a6b;
   --ccdi-secondary: #0f3260;
   --ccdi-accent: #e31e24;
-  --ccdi-background: #f4f6f9;
+  --ccdi-background: #f4f6fa;
   --ccdi-surface: #ffffff;
   --ccdi-text: #1e293b;
-  --ccdi-muted: #64748b;
+  --ccdi-muted: #596b82;
 
   --radius: 0.625rem;
 
@@ -21,6 +21,11 @@
 
   --card: var(--ccdi-surface);
   --card-foreground: var(--ccdi-text);
+  --panel-header: #dce6f2;
+  --panel-header-end: #e6edf6;
+  --panel-header-border: #bdcde0;
+  --table-heading: #f0f4f9;
+  --interactive-card-shadow: 0 8px 18px -8px rgba(27, 52, 83, 0.25);
   --popover: var(--ccdi-surface);
   --popover-foreground: var(--ccdi-text);
 
@@ -42,7 +47,7 @@
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
 
-  --border: #e2e8f0;
+  --border: #d3dce8;
   --input: #e2e8f0;
   --ring: var(--ccdi-primary);
 
@@ -77,30 +82,39 @@
 }
 
 .dark {
-  --ccdi-background: #0b1220;
-  --ccdi-surface: #111a2c;
-  --ccdi-text: #e7ecf3;
-  --ccdi-muted: #94a3b8;
+  --interactive-card-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.6);
+  --ccdi-background: #0a1220;
+  --ccdi-surface: #142137;
+  --panel-body: #142137;
+  --panel-header: #223a55;
+  --panel-header-end: #1c2d45;
+  --surface-inset: #101c2e;
+  --surface-inset-border: #2a3e55;
+  --soft-blue-bg: #2a4664;
+  --soft-blue-border: #3f5f80;
+  --soft-blue-text: #c9e1ff;
+  --ccdi-text: #edf3fc;
+  --ccdi-muted: #adbdd1;
 
   --background: var(--ccdi-background);
   --foreground: var(--ccdi-text);
 
   --card: var(--ccdi-surface);
   --card-foreground: var(--ccdi-text);
-  --popover: var(--ccdi-surface);
+  --popover: #1c3049;
   --popover-foreground: var(--ccdi-text);
 
-  --primary: #4c86d1;
-  --primary-foreground: #0b1220;
+  --primary: #a4c6ff;
+  --primary-foreground: #101e33;
 
-  --secondary: #1a2740;
-  --secondary-foreground: #e7ecf3;
+  --secondary: #243b55;
+  --secondary-foreground: #eef2ff;
 
-  --muted: #16213a;
-  --muted-foreground: #94a3b8;
+  --muted: #1a2a40;
+  --muted-foreground: #adbdd1;
 
-  --accent: #1a2740;
-  --accent-foreground: #e7ecf3;
+  --accent: #28425e;
+  --accent-foreground: #f2f5ff;
 
   --brand-accent: #f04a4f;
   --brand-accent-foreground: #0b1220;
@@ -108,29 +122,35 @@
   --destructive: #f87171;
   --destructive-foreground: #0b1220;
 
-  --border: rgba(255, 255, 255, 0.1);
-  --input: rgba(255, 255, 255, 0.14);
-  --ring: #4c86d1;
+  --border: #2c425c;
+  --input: #3d5673;
+  --ring: #a4c6ff;
 
-  --status-success: #4ade80;
-  --status-success-bg: rgba(74, 222, 128, 0.15);
+  --status-success: #7dd9c2;
+  --status-success-bg: rgba(69, 181, 157, 0.16);
   --status-warning: #fbbf24;
   --status-warning-bg: rgba(251, 191, 36, 0.15);
   --status-danger: #f87171;
   --status-danger-bg: rgba(248, 113, 113, 0.15);
-  --status-info: #4c86d1;
-  --status-info-bg: rgba(76, 134, 209, 0.18);
-  --status-neutral: #94a3b8;
+  --status-info: #a8c1ff;
+  --status-info-bg: rgba(116, 153, 255, 0.16);
+  --status-neutral: #b0bfdc;
   --status-neutral-bg: rgba(148, 163, 184, 0.15);
 
-  --sidebar: #08101f;
-  --sidebar-foreground: #e7ecf3;
-  --sidebar-primary: #4c86d1;
-  --sidebar-primary-foreground: #0b1220;
-  --sidebar-accent: rgba(255, 255, 255, 0.06);
+  --sidebar: #0e1a2d;
+  --sidebar-foreground: #dce5ff;
+  --sidebar-primary: #29496b;
+  --sidebar-primary-foreground: #f2f5ff;
+  --sidebar-accent: #1b3049;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-ring: #4c86d1;
+  --sidebar-border: #263c55;
+  --sidebar-ring: #a4c6ff;
+
+  --chart-1: #88aaff;
+  --chart-2: #55d8b3;
+  --chart-3: #f6c66f;
+  --chart-4: #d39cfa;
+  --chart-5: #a6b3d1;
 }
 
 @theme inline {
@@ -197,15 +217,139 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 body {
+  font-family: var(--font-sans);
   background: var(--background);
   color: var(--foreground);
 }
 
 * {
   border-color: var(--border);
+}
+
+html[data-text-size="large"] {
+  font-size: 18px;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  html[data-text-size="large"] { font-size: 16px; }
+}
+
+/* Only whole-card controls move; panels containing individual buttons stay still.
+   Both the saved setting and the device preference must allow motion. */
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) :is(a[href], button:not(:disabled), [role="button"]):has(> [data-slot="card"]) > [data-slot="card"],
+  html:not([data-reduce-motion="true"]) [data-slot="card"]:is(a[href], button:not(:disabled), [role="button"]) {
+    transition: translate 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  html:not([data-reduce-motion="true"]) :is(a[href], button:not(:disabled), [role="button"]):has(> [data-slot="card"]):hover > [data-slot="card"],
+  html:not([data-reduce-motion="true"]) [data-slot="card"]:is(a[href], button:not(:disabled), [role="button"]):hover {
+    translate: 0 -3px;
+    box-shadow: var(--interactive-card-shadow);
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  }
+}
+
+@media screen {
+/* Labels recede; saved facts and field values remain easy to scan. */
+main dt,
+main [data-slot="label"] {
+  font-weight: 400;
+}
+
+main dd {
+  font-weight: 500;
+}
+
+main :where(select, input:not([type="checkbox"]):not([type="radio"])) {
+  font-weight: 500;
+}
+
+main input::placeholder,
+main textarea::placeholder {
+  font-weight: 400;
+}
+
+html:not(.dark) [data-slot="card"] {
+  background-image: none;
+  box-shadow: 0 2px 8px -3px rgba(27, 52, 83, 0.12);
+}
+
+/* Light-mode heading bands distinguish section titles from white content. */
+html:not(.dark) [data-slot="card"]:has(> [data-slot="card-header"], > .border-b:first-child) {
+  background-color: var(--card);
+  background-image: none;
+}
+
+html:not(.dark) [data-slot="card"] > [data-slot="card-header"],
+html:not(.dark) [data-slot="card"] > .border-b:first-child,
+html:not(.dark) [data-slot="section-header"] {
+  --muted-foreground: #41556e;
+  background-color: var(--panel-header);
+  background-image: linear-gradient(120deg, var(--panel-header), var(--panel-header-end));
+  border-bottom-color: var(--panel-header-border);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+html:not(.dark) [data-slot="page-header"] {
+  --muted-foreground: #41556e;
+  background-color: #d5e2f1;
+  background-image: linear-gradient(120deg, #d5e2f1, #e2ebf6);
+  border-color: var(--panel-header-border);
+  border-left-color: var(--primary);
+}
+
+html:not(.dark) [data-slot="table-header"] {
+  background-color: var(--table-heading);
+}
+
+/* Structured panels share a highlighted heading and a quieter content surface.
+   The direct-child selector also covers existing calendar and grouped-list headers. */
+.dark [data-slot="card"]:has(> [data-slot="card-header"], > .border-b:first-child) {
+  background-color: var(--panel-body);
+  background-image: none;
+}
+
+.dark [data-slot="card"] > [data-slot="card-header"],
+.dark [data-slot="card"] > .border-b:first-child {
+  background-color: var(--panel-header);
+  background-image: linear-gradient(135deg, var(--panel-header), var(--panel-header-end));
+  border-bottom-color: var(--border);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark [data-slot="table-header"] {
+  background-color: var(--panel-header-end);
+}
+
+.dark [data-slot="table-body"] {
+  background-color: var(--panel-body);
+}
+
 }

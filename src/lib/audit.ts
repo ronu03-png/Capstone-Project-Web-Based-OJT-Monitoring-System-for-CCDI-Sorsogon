@@ -7,8 +7,8 @@ export async function logAudit(data: {
   entityType?: string;
   entityId?: string;
   ipAddress?: string;
-}) {
-  await supabaseAdmin.from("audit_logs").insert({
+}, signal?: AbortSignal) {
+  const query = supabaseAdmin.from("audit_logs").insert({
     user_id: data.userId ?? null,
     action: data.action,
     description: data.description ?? null,
@@ -16,4 +16,5 @@ export async function logAudit(data: {
     entity_id: data.entityId ?? null,
     ip_address: data.ipAddress ?? null,
   });
+  return signal ? query.abortSignal(signal) : query;
 }

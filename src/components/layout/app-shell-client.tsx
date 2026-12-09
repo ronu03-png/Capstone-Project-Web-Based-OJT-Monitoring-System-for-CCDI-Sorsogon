@@ -8,17 +8,12 @@ import { NAV_ITEMS } from "@/lib/nav-config";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/layout/navbar";
 import type { ProfileMenuUser } from "@/components/layout/profile-menu";
-import type { NotificationPreview } from "@/components/layout/notification-bell";
 
 export function AppShellClient({
   user,
-  notifications,
-  unreadCount,
   children,
 }: {
   user: ProfileMenuUser;
-  notifications: NotificationPreview[];
-  unreadCount: number;
   children: React.ReactNode;
 }) {
   const navItems = NAV_ITEMS[user.role];
@@ -47,8 +42,6 @@ export function AppShellClient({
         <Navbar
           navItems={navItems}
           user={user}
-          notifications={notifications}
-          unreadCount={unreadCount}
           onMenuClick={() => setMobileOpen(true)}
           onToggleCollapse={() => setCollapsed((v) => !v)}
         />

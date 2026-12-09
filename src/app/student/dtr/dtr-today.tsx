@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LogIn, LogOut, ImageUp, AlertCircle, CheckCircle2, Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { LogIn, LogOut, ImageUp, AlertCircle, CheckCircle2, Undo2, Loader2, Clock3, CalendarDays, History, Sun, Sunset } from "lucide-react";
 
+import { attendanceCheckInWindow, type CheckInSchedule } from "@/lib/attendance";
 import { Button } from "@/components/ui/button";
+import { DTR_HISTORY_OPEN_EVENT } from "./history-section";
 
 import {
   cancelDtrAction,
@@ -39,31 +42,53 @@ async function resizeImage(file: File): Promise<string> {
 }
 
 function fmtTime(t: string | null) {
-  return t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+  return t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Manila" }) : "\u2014";
+}
+
+type ActionKey = "timeIn" | "timeOut" | "pmTimeIn" | "cancel" | "upload";
+
+function SessionAttendance({ title, schedule, timeIn, timeOut, afternoon = false }: { title: string; schedule: string; timeIn: string | null; timeOut: string | null; afternoon?: boolean }) {
+  const Icon = afternoon ? Sunset : Sun;
+  return <section className={`relative flex items-start gap-4 py-5 ${afternoon ? "border-t" : ""}`}>
+    <div className="relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full border bg-card text-primary"><Icon className="size-5" aria-hidden="true" /></div>
+    <div className="grid min-w-0 flex-1 grid-cols-2 items-center gap-4 md:grid-cols-[minmax(0,1.5fr)_1fr_1fr_auto]">
+      <div className="col-span-2 md:col-span-1"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">Scheduled shift</p><p className="mt-0.5 text-sm font-medium tabular-nums">{schedule}</p></div>
+      <div className="md:border-l md:pl-4"><p className="text-xs text-muted-foreground">Time In</p><p className="mt-1 text-base font-medium tabular-nums">{timeIn ? fmtTime(timeIn) : "\u2014"}</p></div>
+      <div className="border-l pl-4"><p className="text-xs text-muted-foreground">Time Out</p><p className="mt-1 text-base font-medium tabular-nums">{timeOut ? fmtTime(timeOut) : "\u2014"}</p></div>
+      <span className={`col-span-2 w-fit rounded-full px-2.5 py-1 text-xs font-medium md:col-span-1 md:justify-self-end ${timeIn && timeOut ? "bg-status-success-bg text-status-success" : timeIn ? "bg-status-info-bg text-status-info" : "bg-muted text-muted-foreground"}`}>{timeIn && timeOut ? "Recorded" : timeIn ? "In Progress" : "No Entry"}</span>
+    </div>
+  </section>;
 }
 
 export function DtrToday({
   dtr,
-  canTimeIn,
-  availableAt,
+  todayLabel,
+  attendanceDay,
+  schedule,
   morningShift,
   afternoonShift,
-  canPmTimeIn,
-  pmAvailableAt,
 }: {
   dtr: TodayDtr;
-  canTimeIn: boolean;
-  availableAt: string | null;
+  todayLabel: string;
+  attendanceDay: string;
+  schedule: CheckInSchedule;
   morningShift: string;
   afternoonShift: string | null;
-  canPmTimeIn: boolean;
-  pmAvailableAt: string | null;
 }) {
+  const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Optimistic DTR state - updates immediately on user action before server responds
+  const [optimisticDtr, setOptimisticDtr] = useState<TodayDtr>(dtr);
+
+  // Sync optimistic state when server data changes (e.g. after refresh, or initial load)
+  useEffect(() => {
+    setOptimisticDtr(dtr);
+  }, [dtr?.id, dtr?.time_in, dtr?.time_out, dtr?.pm_time_in, dtr?.pm_time_out, dtr?.approval_status]);
 
   useEffect(() => {
     setNow(new Date());
@@ -71,83 +96,188 @@ export function DtrToday({
     return () => clearInterval(t);
   }, []);
 
-  const isRejected = dtr?.approval_status === "REJECTED";
+  const displayDtr = optimisticDtr ?? dtr;
+
+  const isRejected = displayDtr?.approval_status === "REJECTED";
   const isCancellable =
-    dtr?.approval_status === "PENDING" || dtr?.approval_status === "RESUBMITTED";
+    (displayDtr?.approval_status === "PENDING" || displayDtr?.approval_status === "RESUBMITTED") &&
+    !!(displayDtr?.time_in || displayDtr?.pm_time_in);
   const hasAfternoon = !!afternoonShift;
 
-  // Session stages — a rejected record resets the card to a fresh morning state
-  const amIn = !isRejected && !!dtr?.time_in;
-  const amOut = amIn && !!dtr?.time_out;
-  const pmIn = amOut && !!dtr?.pm_time_in;
-  const pmOut = pmIn && !!dtr?.pm_time_out;
-  const dayComplete = hasAfternoon ? pmOut : amOut;
+  // Session stages - computed from optimistic state for instant feedback
+  const amIn = !isRejected && !!displayDtr?.time_in;
+  const amOut = amIn && !!displayDtr?.time_out;
+  const pmIn = !isRejected && !!displayDtr?.pm_time_in;
+  const pmOut = pmIn && !!displayDtr?.pm_time_out;
+  const started = amIn || pmIn;
+  // Morning counts as "done" when it was skipped (afternoon arrival) or closed
+  const morningDone = !amIn || amOut;
+  const dayComplete = hasAfternoon ? morningDone && pmOut : amOut || pmOut;
+  const checkInWindow = attendanceCheckInWindow(schedule, attendanceDay, now ?? new Date(`${attendanceDay}T00:00:00+08:00`));
+  const canTimeIn = !!now && !!checkInWindow.session;
+  const canPmTimeIn = !!now && checkInWindow.canPm;
+  const isMorningTime = checkInWindow.session === "morning";
+  const availableAt = fmtTime(new Date(checkInWindow.amOpens).toISOString());
+  const pmAvailableAt = fmtTime(new Date(checkInWindow.pmOpens).toISOString());
 
-  const inAfternoonSession = hasAfternoon && amOut && !pmOut;
-  const shiftLabel = dayComplete ? "Scheduled Shift" : inAfternoonSession ? "Afternoon Shift" : "Morning Shift";
-  const shiftRange = dayComplete
-    ? hasAfternoon
-      ? `${morningShift} • ${afternoonShift}`
-      : morningShift
-    : inAfternoonSession
-      ? afternoonShift
-      : morningShift;
-
-  async function run(fn: () => Promise<{ error?: string; success?: boolean } | undefined>) {
-    setLoading(true);
+  async function run(action: ActionKey, fn: () => Promise<{ error?: string; success?: boolean } | undefined>) {
+    setActiveAction(action);
     setError(null);
-    const res = await fn();
-    setLoading(false);
-    if (res?.error) setError(res.error);
+    try {
+      const res = await fn();
+      if (res?.error) {
+        setError(res.error);
+        // Revert optimistic state on error
+        setOptimisticDtr(dtr);
+      } else {
+        // Refresh in background - UI already looks correct
+        router.refresh();
+      }
+    } catch {
+      setError("Connection failed. Please check your network and try again.");
+      setOptimisticDtr(dtr);
+    } finally {
+      setActiveAction(null);
+    }
+  }
+
+  async function handleTimeIn() {
+    // Optimistically advance the card immediately
+    const nowDate = new Date();
+    const nowIso = nowDate.toISOString();
+    // Route the punch to the session matching the current time
+    const session = attendanceCheckInWindow(schedule, attendanceDay, nowDate).session;
+    if (!session) return;
+    const isAfternoon = session === "afternoon";
+    const sessionPunch = isAfternoon ? { pm_time_in: nowIso } : { time_in: nowIso };
+    if (dtr && isRejected) {
+      // Rejected record being resubmitted
+      setOptimisticDtr({
+        ...dtr,
+        time_in: null,
+        time_out: null,
+        pm_time_in: null,
+        pm_time_out: null,
+        ...sessionPunch,
+        total_hours: 0,
+        approval_status: "RESUBMITTED",
+        rejection_reason: null,
+      });
+    } else if (displayDtr) {
+      setOptimisticDtr({ ...displayDtr, ...sessionPunch });
+    } else {
+      setOptimisticDtr({
+        id: "optimistic",
+        time_in: null,
+        time_out: null,
+        pm_time_in: null,
+        pm_time_out: null,
+        ...sessionPunch,
+        total_hours: null,
+        approval_status: "PENDING",
+        attachment_url: null,
+        rejection_reason: null,
+      });
+    }
+    run("timeIn", timeInAction);
+  }
+
+  async function handleTimeOut() {
+    if (!displayDtr) return;
+    const nowIso = new Date().toISOString();
+    if (displayDtr.pm_time_in && !displayDtr.pm_time_out) {
+      // Afternoon time out - calculate total hours locally
+      const morningMs = displayDtr.time_in && displayDtr.time_out
+        ? Math.max(0, new Date(displayDtr.time_out).getTime() - new Date(displayDtr.time_in).getTime())
+        : 0;
+      const afternoonMs = Math.max(0, new Date(nowIso).getTime() - new Date(displayDtr.pm_time_in).getTime());
+      const totalHours = (morningMs + afternoonMs) / 3_600_000;
+      setOptimisticDtr({
+        ...displayDtr,
+        pm_time_out: nowIso,
+        total_hours: Math.round(totalHours * 100) / 100,
+      });
+    } else if (displayDtr.time_in && !displayDtr.time_out) {
+      // Morning time out
+      setOptimisticDtr({
+        ...displayDtr,
+        time_out: nowIso,
+      });
+    }
+    run("timeOut", () => timeOutAction(displayDtr.id));
+  }
+
+  async function handlePmTimeIn() {
+    if (!displayDtr) return;
+    const nowIso = new Date().toISOString();
+    setOptimisticDtr({
+      ...displayDtr,
+      pm_time_in: nowIso,
+    });
+    run("pmTimeIn", () => pmTimeInAction(displayDtr.id));
   }
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file || !dtr) return;
+    if (!file || !displayDtr) return;
     setError(null);
     if (!file.type.match(/^image\/(jpeg|png)$/)) {
       setError("Only JPG / JPEG / PNG images are allowed.");
       return;
     }
-    setLoading(true);
+    setActiveAction("upload");
     try {
       const dataUrl = await resizeImage(file);
       setPreview(dataUrl);
-      const res = await uploadProofAction(dtr.id, dataUrl);
-      if (res?.error) setError(res.error);
+      // Optimistically show uploaded state
+      setOptimisticDtr((prev) => prev ? { ...prev, attachment_url: dataUrl } : prev);
+      const res = await uploadProofAction(displayDtr.id, dataUrl);
+      if (res?.error) {
+        setError(res.error);
+        setOptimisticDtr(dtr);
+      } else {
+        router.refresh();
+      }
     } catch {
       setError("Failed to upload image.");
+      setOptimisticDtr(dtr);
     } finally {
-      setLoading(false);
+      setActiveAction(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
 
   async function handleCancel() {
-    if (!dtr) return;
+    if (!displayDtr) return;
     if (!window.confirm("Cancel this DTR submission? It will be removed and you can submit a new Time In.")) return;
-    run(() => cancelDtrAction());
+    // Optimistically clear the card
+    setOptimisticDtr(null);
+    run("cancel", cancelDtrAction);
   }
 
-  const proofUrl = preview ?? dtr?.attachment_url ?? null;
+  const isLoading = (key: ActionKey) => activeAction === key;
+  const anyLoading = activeAction !== null;
+
+  const proofUrl = preview ?? displayDtr?.attachment_url ?? null;
   const statusLabel: Record<string, string> = {
     PENDING: "Pending Supervisor Approval",
-    RESUBMITTED: "Resubmitted — Pending Supervisor Approval",
+    RESUBMITTED: "Resubmitted \u2014 Pending Supervisor Approval",
     SUPERVISOR_APPROVED: "Approved",
     ADMIN_APPROVED: "Approved",
     REJECTED: "Rejected",
   };
 
   const proofBlock = (
-    <div>
-      <p className="mb-1 text-xs font-medium uppercase text-muted-foreground">Proof of Entry (JPG / PNG)</p>
+    <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+      <div><p className="text-sm font-semibold">Proof of Entry</p><p className="mt-1 text-xs text-muted-foreground">Attach a clear attendance image in JPG or PNG format.</p></div>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png" className="hidden" onChange={handleFile} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => fileRef.current?.click()}>
-          <ImageUp className="mr-1 h-4 w-4" /> Upload Image
+        <Button type="button" variant="outline" size="sm" disabled={anyLoading} onClick={() => fileRef.current?.click()}>
+          {isLoading("upload") ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <ImageUp className="mr-1 h-4 w-4" />}
+          {isLoading("upload") ? "Uploading..." : "Upload Image"}
         </Button>
         {proofUrl && (
-          <span className="inline-flex items-center gap-1 text-xs text-green-600">
+          <span className="inline-flex items-center gap-1 text-xs text-status-success">
             <CheckCircle2 className="h-4 w-4" /> Uploaded
           </span>
         )}
@@ -159,135 +289,69 @@ export function DtrToday({
   );
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 text-sm sm:grid-cols-2">
+    <div className="space-y-5">
+      <div className="grid gap-4 rounded-lg border bg-muted/30 px-4 py-3 sm:grid-cols-3">
         <div>
-          <p className="text-xs text-muted-foreground">{shiftLabel}</p>
-          <p className="font-medium">{shiftRange ?? "—"}</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarDays className="size-3.5" aria-hidden="true" />Today</p>
+          <p className="mt-1 text-sm font-semibold">{todayLabel}</p>
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Current Time</p>
-          <p className="font-medium tabular-nums">
-            {now ? now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
-          </p>
+        <div className="sm:border-l sm:pl-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Clock3 className="size-3.5" aria-hidden="true" />Current Time</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{now ? now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "Asia/Manila" }) : "—"}</p>
+        </div>
+        <div className="sm:border-l sm:pl-4">
+          <p className="text-xs text-muted-foreground">Total Recorded Hours</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums">{(displayDtr?.total_hours ?? 0).toFixed(2)} <span className="text-xs font-normal text-muted-foreground">hrs</span></p>
         </div>
       </div>
 
-      {dtr && (
-        <div className="rounded-lg border bg-muted/30 p-3 text-sm">
-          <div className="flex flex-wrap gap-x-6 gap-y-1">
-            <span>
-              Morning: <strong>{fmtTime(dtr.time_in)} – {fmtTime(dtr.time_out)}</strong>
-            </span>
-            {(dtr.pm_time_in || dtr.pm_time_out || (hasAfternoon && dtr.time_out)) && (
-              <span>
-                Afternoon: <strong>{fmtTime(dtr.pm_time_in)} – {fmtTime(dtr.pm_time_out)}</strong>
-              </span>
-            )}
-            {dtr.total_hours != null && dtr.total_hours > 0 && (
-              <span>Rendered: <strong>{dtr.total_hours.toFixed(2)} hrs</strong></span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Status: {statusLabel[dtr.approval_status] ?? dtr.approval_status}
-          </p>
-          {isRejected && dtr.rejection_reason && (
-            <p className="mt-2 rounded-md border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-              <strong>Reason:</strong> {dtr.rejection_reason}
-            </p>
-          )}
+      <div className="relative rounded-xl border bg-card px-4 sm:px-5">
+        {hasAfternoon && <div aria-hidden="true" className="pointer-events-none absolute top-10 bottom-10 left-9 w-px bg-border sm:left-10" />}
+        <SessionAttendance title="Morning" schedule={morningShift} timeIn={displayDtr?.time_in ?? null} timeOut={displayDtr?.time_out ?? null} />
+        {hasAfternoon && <SessionAttendance title="Afternoon" schedule={afternoonShift!} timeIn={displayDtr?.pm_time_in ?? null} timeOut={displayDtr?.pm_time_out ?? null} afternoon />}
+      </div>
+
+      {isRejected && displayDtr?.rejection_reason && <p role="alert" className="rounded-lg border border-status-danger/25 bg-status-danger-bg p-3 text-sm text-status-danger"><span className="font-semibold">Rejection reason:</span> {displayDtr.rejection_reason}</p>}
+      {error && <p role="alert" className="flex items-center gap-2 rounded-lg border border-status-danger/25 bg-status-danger-bg p-3 text-sm text-status-danger"><AlertCircle className="size-4 shrink-0" />{error}</p>}
+
+      {((amIn && !amOut) || (pmIn && !pmOut)) && proofBlock}
+
+      <div className="flex flex-col gap-4 border-t pt-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0 space-y-1">
+          <p className="text-xs text-muted-foreground">Review Status</p>
+          <p className="text-sm font-semibold">{displayDtr ? statusLabel[displayDtr.approval_status] ?? displayDtr.approval_status : "Not Submitted"}</p>
+          <p className="text-xs text-muted-foreground">{dayComplete ? "Attendance complete. Your supervisor will review this submission." : isRejected ? "Review the rejection reason before resubmitting." : checkInWindow.closed ? "Time In is closed for today. Contact your supervisor about missed attendance." : !checkInWindow.session ? `Time In opens at ${now && now.getTime() > checkInWindow.amOpens ? pmAvailableAt : availableAt}.` : `Record your ${isMorningTime ? "morning" : "afternoon"} attendance. Hours count after supervisor approval.`}</p>
         </div>
-      )}
+        <div className="flex flex-wrap items-center justify-end gap-3 lg:shrink-0">
+          <a href="#dtr-history" onClick={() => window.dispatchEvent(new Event(DTR_HISTORY_OPEN_EVENT))} className="inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"><History className="size-4" aria-hidden="true" />View History</a>
 
-      {error && (
-        <p className="flex items-center gap-1 text-sm text-red-600">
-          <AlertCircle className="h-4 w-4" /> {error}
-        </p>
-      )}
+          {displayDtr && isCancellable && <Button type="button" variant="outline" size="sm" onClick={handleCancel} disabled={anyLoading} className="text-muted-foreground">
+            {isLoading("cancel") ? <Loader2 className="mr-1 size-4 animate-spin" /> : <Undo2 className="mr-1 size-4" />}{isLoading("cancel") ? "Cancelling..." : "Cancel Request"}
+          </Button>}
 
-      {/* Morning Time In (or fresh card after rejection) */}
-      {!amIn && (
-        <div className="space-y-1">
-          <Button onClick={() => run(timeInAction)} disabled={loading || !canTimeIn} className="w-full sm:w-auto">
-            <LogIn className="mr-1 h-4 w-4" />
-            {loading ? "Recording..." : isRejected ? "Resubmit Time In" : "TIME IN"}
-          </Button>
-          {!canTimeIn && availableAt && (
-            <p className="text-xs text-muted-foreground">Time In available at {availableAt}</p>
-          )}
+          {!started && !checkInWindow.closed && <div className="space-y-1 text-right">
+            <Button onClick={handleTimeIn} disabled={anyLoading || !canTimeIn}>
+              {isLoading("timeIn") ? <Loader2 className="mr-1 size-4 animate-spin" /> : <LogIn className="mr-1 size-4" />}{isLoading("timeIn") ? "Recording..." : isRejected ? "Resubmit Time In" : "Time In"}
+            </Button>
+            {!canTimeIn && availableAt && <p className="text-xs text-muted-foreground">Time In available at {now && now.getTime() > checkInWindow.amOpens ? pmAvailableAt : availableAt}</p>}
+          </div>}
+
+          {amIn && !amOut && <Button onClick={handleTimeOut} disabled={anyLoading} variant="destructive">
+            {isLoading("timeOut") ? <Loader2 className="mr-1 size-4 animate-spin" /> : <LogOut className="mr-1 size-4" />}{isLoading("timeOut") ? "Recording..." : hasAfternoon ? "Time Out for Lunch" : "Time Out"}
+          </Button>}
+
+          {amOut && hasAfternoon && !pmIn && !checkInWindow.closed && <div className="space-y-1 text-right">
+            <Button onClick={handlePmTimeIn} disabled={anyLoading || !canPmTimeIn}>
+              {isLoading("pmTimeIn") ? <Loader2 className="mr-1 size-4 animate-spin" /> : <LogIn className="mr-1 size-4" />}{isLoading("pmTimeIn") ? "Recording..." : "Afternoon Time In"}
+            </Button>
+            {!canPmTimeIn && pmAvailableAt && <p className="text-xs text-muted-foreground">Afternoon Time In available at {pmAvailableAt}</p>}
+          </div>}
+
+          {pmIn && !pmOut && <Button onClick={handleTimeOut} disabled={anyLoading} variant="destructive">
+            {isLoading("timeOut") ? <Loader2 className="mr-1 size-4 animate-spin" /> : <LogOut className="mr-1 size-4" />}{isLoading("timeOut") ? "Recording..." : "Time Out"}
+          </Button>}
         </div>
-      )}
-
-      {/* Morning session active — proof + lunch Time Out */}
-      {amIn && !amOut && (
-        <div className="space-y-3">
-          {proofBlock}
-          <Button
-            onClick={() => dtr && run(() => timeOutAction(dtr.id))}
-            disabled={loading}
-            variant="destructive"
-            className="w-full sm:w-auto"
-          >
-            <LogOut className="mr-1 h-4 w-4" />
-            {loading ? "Recording..." : hasAfternoon ? "TIME OUT (LUNCH)" : "TIME OUT"}
-          </Button>
-        </div>
-      )}
-
-      {/* Lunch break — afternoon Time In unlocks 30 min before the shift */}
-      {amOut && hasAfternoon && !pmIn && (
-        <div className="space-y-1">
-          <Button
-            onClick={() => dtr && run(() => pmTimeInAction(dtr.id))}
-            disabled={loading || !canPmTimeIn}
-            className="w-full sm:w-auto"
-          >
-            <LogIn className="mr-1 h-4 w-4" />
-            {loading ? "Recording..." : "TIME IN (AFTERNOON)"}
-          </Button>
-          {!canPmTimeIn && pmAvailableAt && (
-            <p className="text-xs text-muted-foreground">Afternoon Time In available at {pmAvailableAt}</p>
-          )}
-        </div>
-      )}
-
-      {/* Afternoon session active — proof + final Time Out */}
-      {pmIn && !pmOut && (
-        <div className="space-y-3">
-          {proofBlock}
-          <Button
-            onClick={() => dtr && run(() => timeOutAction(dtr.id))}
-            disabled={loading}
-            variant="destructive"
-            className="w-full sm:w-auto"
-          >
-            <LogOut className="mr-1 h-4 w-4" />
-            {loading ? "Recording..." : "TIME OUT"}
-          </Button>
-        </div>
-      )}
-
-      {dayComplete && (
-        <p className="text-sm text-muted-foreground">
-          Attendance complete for today. Your supervisor will review this submission.
-        </p>
-      )}
-
-      {dtr && isCancellable && (
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleCancel}
-            disabled={loading}
-            className="text-muted-foreground"
-          >
-            <Undo2 className="mr-1 h-4 w-4" />
-            Cancel Request
-          </Button>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

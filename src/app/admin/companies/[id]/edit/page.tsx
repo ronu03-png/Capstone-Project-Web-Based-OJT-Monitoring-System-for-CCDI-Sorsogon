@@ -15,7 +15,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ id
 
   const { data: company } = await supabaseAdmin
     .from("companies")
-    .select("id, name, address, location, industry, contact_number, email")
+    .select("id, name, address, location, industry, contact_number, email, is_school_placement")
     .eq("id", id)
     .single();
 

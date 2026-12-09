@@ -22,7 +22,8 @@ ALTER TABLE weekly_reports
 -- lunch break = the gap, afternoon = schedule_break_end → schedule_time_out
 ALTER TABLE students
   ADD COLUMN IF NOT EXISTS schedule_break_start TEXT,
-  ADD COLUMN IF NOT EXISTS schedule_break_end TEXT;
+  ADD COLUMN IF NOT EXISTS schedule_break_end TEXT,
+  ADD COLUMN IF NOT EXISTS gmail_address_encrypted TEXT;
 
 -- Afternoon session punches (morning uses the existing time_in/time_out)
 ALTER TABLE dtr_records
@@ -31,3 +32,16 @@ ALTER TABLE dtr_records
 
 -- Refresh Supabase API schema cache
 NOTIFY pgrst, 'reload schema';
+
+-- Verified attendance adjustments retain the prior punches and verification details.
+ALTER TABLE public.dtr_records
+  ADD COLUMN IF NOT EXISTS attendance_adjustments jsonb NOT NULL DEFAULT '[]'::jsonb
+  CHECK (jsonb_typeof(attendance_adjustments) = 'array');
+COMMENT ON COLUMN public.dtr_records.attendance_adjustments IS
+  'Supervisor verified time adjustments, preserving each prior attendance snapshot, reviewer, timestamp and reason.';
+
+-- Only explicitly classified CCDI offices/departments have Admin-managed calendars.
+ALTER TABLE public.companies
+  ADD COLUMN IF NOT EXISTS is_school_placement boolean NOT NULL DEFAULT false;
+COMMENT ON COLUMN public.companies.is_school_placement IS
+  'Explicitly marks CCDI-owned OJT offices or departments whose company holiday calendar administrators may manage. External placements default to false.';

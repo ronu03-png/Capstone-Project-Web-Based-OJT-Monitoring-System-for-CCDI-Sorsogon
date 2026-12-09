@@ -1,4 +1,6 @@
 import "server-only";
+import { approvedDtrHours, hoursMatch, type HoursRecord } from "@/lib/ojt-hours";
+import { getApprovedHoursRecords } from "@/services/ojt-hours";
 import { supabaseAdmin } from "@/lib/db/supabase";
 
 function mapActivity(a: Record<string, unknown>) {
@@ -13,7 +15,8 @@ function mapActivity(a: Record<string, unknown>) {
   };
 }
 
-function mapReport(r: Record<string, unknown>) {
+function mapReport(r: Record<string, unknown>, dtr: HoursRecord[]) {
+  const verifiedHours = approvedDtrHours(dtr, r.student_id as string, r.week_start_date as string, r.week_end_date as string);
   return {
     id: r.id as string,
     studentId: r.student_id as string,
@@ -21,6 +24,8 @@ function mapReport(r: Record<string, unknown>) {
     weekStartDate: new Date(r.week_start_date as string),
     weekEndDate: new Date(r.week_end_date as string),
     totalHours: (r.total_hours as number) ?? 0,
+    verifiedHours,
+    hoursMismatch: !["SUPERVISOR_APPROVED", "ADMIN_APPROVED"].includes(r.status as string) && !hoursMatch((r.total_hours as number) ?? 0, verifiedHours),
     status: r.status as string,
     rejectionReason: (r.rejection_reason as string) ?? null,
     createdAt: new Date(r.created_at as string),
@@ -40,6 +45,26 @@ function mapStudent(s: Record<string, unknown>) {
   };
 }
 
+// Shared by the admin summary cards and their lists so membership stays consistent.
+export async function getAdminOfficialReports(studentId?: string) {
+  let studentQuery = supabaseAdmin.from("students").select("id").eq("archived", false);
+  let reportQuery = supabaseAdmin.from("weekly_reports")
+    .select("*, student:students(first_name, last_name, course, student_id, company_id, company_name)")
+    .in("status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"])
+    .order("week_number", { ascending: true });
+  if (studentId) {
+    studentQuery = studentQuery.eq("id", studentId);
+    reportQuery = reportQuery.eq("student_id", studentId);
+  }
+  const [{ data: students, error: studentsError }, { data: reports, error: reportsError }] = await Promise.all([
+    studentQuery,
+    reportQuery,
+  ]);
+  if (studentsError || reportsError) throw new Error("Could not load official reports. Please try again.");
+  const studentIds = new Set((students ?? []).map((student) => student.id));
+  return (reports ?? []).filter((report) => studentIds.has(report.student_id));
+}
+
 export async function getStudentWeeklyReports(studentId: string) {
   const { data, error } = await supabaseAdmin
     .from("weekly_reports")
@@ -47,7 +72,8 @@ export async function getStudentWeeklyReports(studentId: string) {
     .eq("student_id", studentId)
     .order("week_number", { ascending: true });
   if (error) throw new Error(error.message);
-  return (data ?? []).map(mapReport);
+  const dtr = await getApprovedHoursRecords([studentId]);
+  return (data ?? []).map((report) => mapReport(report, dtr));
 }
 
 export async function getWeeklyReports(studentId: string) {
@@ -62,7 +88,7 @@ export async function getWeeklyReportById(id: string, studentId?: string) {
   if (studentId) q = q.eq("student_id", studentId);
   const { data, error } = await q.single();
   if (error || !data) return null;
-  return mapReport(data);
+  return mapReport(data, await getApprovedHoursRecords([data.student_id]));
 }
 
 export async function getWeeklyReportByIdAdmin(id: string) {
@@ -70,11 +96,12 @@ export async function getWeeklyReportByIdAdmin(id: string) {
     .from("weekly_reports")
     .select("*, activities:weekly_report_activities(*), student:students(id, student_id, first_name, last_name, course, designation, company_name)")
     .eq("id", id)
+    .in("status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"])
     .single();
   if (error || !data) return null;
   const studentRel = Array.isArray(data.student) ? data.student[0] : data.student;
   return {
-    ...mapReport(data),
+    ...mapReport(data, await getApprovedHoursRecords([data.student_id])),
     student: studentRel ? mapStudent(studentRel as Record<string, unknown>) : null,
   };
 }

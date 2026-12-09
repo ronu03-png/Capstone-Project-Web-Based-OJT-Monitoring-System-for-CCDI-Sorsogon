@@ -1,3 +1,4 @@
+import { withVerifiedCompletedHours } from "@/services/ojt-hours";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/db/supabase";
 
@@ -13,7 +14,7 @@ export async function GET() {
     "Start Date", "Expected End Date",
   ];
 
-  const rows = (students ?? []).map((s) => [
+  const rows = (await withVerifiedCompletedHours(students ?? [])).map((s) => [
     s.student_id,
     s.first_name,
     s.last_name,

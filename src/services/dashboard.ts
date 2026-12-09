@@ -1,4 +1,6 @@
 import "server-only";
+import { getApprovedHoursRecords, withVerifiedCompletedHours } from "@/services/ojt-hours";
+import { approvedDtrHours } from "@/lib/ojt-hours";
 import { supabaseAdmin } from "@/lib/db/supabase";
 
 export async function getStudentDashboardData(studentId: string) {
@@ -41,7 +43,7 @@ export async function getStudentDashboardData(studentId: string) {
       companyAddress: student.company_address,
       designation: student.designation,
       requiredHours: student.required_hours,
-      completedHours: student.completed_hours,
+      completedHours: approvedDtrHours(await getApprovedHoursRecords([studentId]), studentId),
       startDate: student.start_date,
       expectedEndDate: student.expected_end_date,
       status: student.status,
@@ -61,12 +63,12 @@ export async function getAdminDashboardStats() {
     { data: allReports },
     { data: allCompanies },
   ] = await Promise.all([
-    supabaseAdmin.from("students").select("status, course, company_name, completed_hours"),
-    supabaseAdmin.from("weekly_reports").select("status"),
+    supabaseAdmin.from("students").select("id, status, course, company_name, completed_hours"),
+    supabaseAdmin.from("weekly_reports").select("status").in("status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"]),
     supabaseAdmin.from("companies").select("id"),
   ]);
 
-  const students = allStudents ?? [];
+  const students = await withVerifiedCompletedHours(allStudents ?? []);
   const reports = allReports ?? [];
 
   // Compute counts in-memory (much faster than multiple API calls)
@@ -81,8 +83,7 @@ export async function getAdminDashboardStats() {
 
   const totalReports = reports.length;
   const pendingReports = reports.filter((r) => r.status === "SUBMITTED").length;
-  const supervisorApprovedReports = reports.filter((r) => r.status === "SUPERVISOR_APPROVED").length;
-  const adminApprovedReports = reports.filter((r) => r.status === "ADMIN_APPROVED").length;
+  const approvedReports = reports.length;
 
   // Course stats
   const courseMap = new Map<string, number>();
@@ -109,8 +110,7 @@ export async function getAdminDashboardStats() {
     companyStats: Array.from(companyMap.entries()).map(([name, count]) => ({ name, count })),
     totalReports,
     pendingReports,
-    supervisorApprovedReports,
-    adminApprovedReports,
+    approvedReports,
     pendingDtrCount: 0, // Can be added if needed
     totalCompanies: (allCompanies ?? []).length,
     deployedCount,

@@ -4,6 +4,7 @@ import { Building2, Users, UserCheck, UserX, UserMinus } from "lucide-react";
 import { supabaseAdmin } from "@/lib/db/supabase";
 
 import { PageHeader } from "@/components/shared/page-header";
+import { StatCard } from "@/components/shared/stat-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card } from "@/components/ui/card";
@@ -25,22 +26,20 @@ function StatLinkCard({
   value,
   icon: Icon,
   href,
+  tone = "default",
 }: {
   label: string;
   value: number;
   icon: typeof Users;
   href: string;
+  tone?: "default" | "success" | "info" | "danger";
 }) {
   return (
     <Link
       href={href}
-      className="flex items-center justify-between rounded-xl border bg-card p-4 transition hover:border-primary/50 hover:shadow-sm"
+      className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
-      <div>
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-        <p className="mt-1 text-2xl font-bold">{value}</p>
-      </div>
-      <Icon className="h-5 w-5 text-muted-foreground" />
+      <StatCard label={label} value={value} icon={Icon} tone={tone} className="transition group-hover:border-primary/50 group-hover:shadow-md" />
     </Link>
   );
 }
@@ -72,10 +71,10 @@ export default async function AdminReportsPage() {
       <PageHeader title="Reports" description="OJT deployment statistics per company." />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatLinkCard label="Deployed" value={deployed.length} icon={UserCheck} href="/admin/reports/deployed" />
-        <StatLinkCard label="Ongoing" value={ongoing.length} icon={Users} href="/admin/reports/ongoing" />
+        <StatLinkCard label="Deployed" value={deployed.length} icon={UserCheck} href="/admin/reports/deployed" tone="success" />
+        <StatLinkCard label="Ongoing" value={ongoing.length} icon={Users} href="/admin/reports/ongoing" tone="info" />
         <StatLinkCard label="Not Deployed" value={notDeployed.length} icon={UserX} href="/admin/reports/not-deployed" />
-        <StatLinkCard label="Failed" value={failed.length} icon={UserMinus} href="/admin/reports/failed" />
+        <StatLinkCard label="Failed" value={failed.length} icon={UserMinus} href="/admin/reports/failed" tone="danger" />
       </div>
 
       <Card className="p-5">
@@ -97,7 +96,7 @@ export default async function AdminReportsPage() {
                 <ul className="space-y-1.5 rounded-lg border bg-muted/20 px-3 py-2">
                   {members.map((s) => (
                     <li key={s.id} className="flex items-center justify-between text-sm">
-                      <span className="font-medium">{s.last_name}, {s.first_name}</span>
+                      <span className="font-semibold">{s.last_name}, {s.first_name}</span>
                       <div className="flex items-center gap-2">
                         <StatusBadge status={s.status} className="text-[10px]" />
                         <span className="text-xs text-muted-foreground">{s.student_id} &middot; {s.course} {s.year_level}-{s.section}</span>

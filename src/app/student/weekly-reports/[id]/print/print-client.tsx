@@ -5,12 +5,18 @@ import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import PdfDownloadButton from "@/components/shared/pdf-download-button";
 
-export default function PrintActions({ reportId }: { reportId: string }) {
+export default function PrintActions({
+  reportId,
+  backHref,
+}: {
+  reportId: string;
+  backHref: string;
+}) {
   return (
     <div className="mb-4 flex items-center justify-between print:hidden">
       <div className="flex items-center gap-3">
         <Button asChild variant="outline" size="sm">
-          <Link href={`/student/weekly-reports/${reportId}`}>
+          <Link href={backHref}>
             <ArrowLeft className="mr-1 h-4 w-4" /> Back
           </Link>
         </Button>

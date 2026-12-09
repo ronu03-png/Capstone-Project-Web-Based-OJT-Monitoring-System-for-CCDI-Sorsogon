@@ -45,13 +45,17 @@ export function NarrativeReportClient({
     setError(null);
     setSuccess(null);
     startTransition(async () => {
-      const result = await generateNarrativeReportAction(studentId);
-      if (result.success && result.data) {
-        setContent(result.data.content);
-        setStatus(result.data.status);
-        setSuccess("Narrative summary generated successfully!");
-      } else {
-        setError(result.error ?? "Failed to generate report");
+      try {
+        const result = await generateNarrativeReportAction(studentId);
+        if (result.success && result.data) {
+          setContent(result.data.content);
+          setStatus(result.data.status);
+          setSuccess("Narrative summary generated successfully!");
+        } else {
+          setError(result.error ?? "Failed to generate report");
+        }
+      } catch {
+        setError("Connection failed. Please check your network and try again.");
       }
     });
   }
@@ -60,12 +64,16 @@ export function NarrativeReportClient({
     setError(null);
     setSuccess(null);
     startTransition(async () => {
-      const result = await saveNarrativeReportAction(studentId, content);
-      if (result.success) {
-        setIsEditing(false);
-        setSuccess("Saved successfully!");
-      } else {
-        setError(result.error ?? "Failed to save");
+      try {
+        const result = await saveNarrativeReportAction(studentId, content);
+        if (result.success) {
+          setIsEditing(false);
+          setSuccess("Saved successfully!");
+        } else {
+          setError(result.error ?? "Failed to save");
+        }
+      } catch {
+        setError("Connection failed. Please check your network and try again.");
       }
     });
   }
@@ -74,12 +82,16 @@ export function NarrativeReportClient({
     setError(null);
     setSuccess(null);
     startTransition(async () => {
-      const result = await submitNarrativeReportAction(studentId);
-      if (result.success) {
-        setStatus("SUBMITTED");
-        setSuccess("Narrative report submitted successfully!");
-      } else {
-        setError(result.error ?? "Failed to submit");
+      try {
+        const result = await submitNarrativeReportAction(studentId);
+        if (result.success) {
+          setStatus("SUBMITTED");
+          setSuccess("Narrative report submitted successfully!");
+        } else {
+          setError(result.error ?? "Failed to submit");
+        }
+      } catch {
+        setError("Connection failed. Please check your network and try again.");
       }
     });
   }

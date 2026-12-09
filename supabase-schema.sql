@@ -9,7 +9,7 @@
 CREATE TYPE user_role AS ENUM ('ADMIN', 'SUPERVISOR', 'STUDENT');
 CREATE TYPE user_status AS ENUM ('ACTIVE', 'DISABLED', 'PENDING');
 CREATE TYPE ojt_status AS ENUM ('NOT_STARTED', 'ONGOING', 'COMPLETED', 'FAILED');
-CREATE TYPE dtr_status AS ENUM ('PRESENT', 'LATE', 'ABSENT', 'EXCUSED');
+CREATE TYPE dtr_status AS ENUM ('PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'HOLIDAY');
 CREATE TYPE dtr_approval_status AS ENUM ('PENDING', 'SUPERVISOR_APPROVED', 'ADMIN_APPROVED', 'REJECTED');
 CREATE TYPE task_status AS ENUM ('COMPLETED', 'ONGOING', 'UNDONE');
 CREATE TYPE narrative_report_status AS ENUM ('DRAFT', 'SUBMITTED');
@@ -63,6 +63,7 @@ CREATE TABLE companies (
   contact_number TEXT,
   email TEXT,
   is_it_company BOOLEAN DEFAULT false,
+  is_school_placement BOOLEAN NOT NULL DEFAULT false,
   logo_url TEXT,
   created_at TIMESTAMPTZ DEFAULT now(),
   updated_at TIMESTAMPTZ DEFAULT now()
@@ -82,6 +83,7 @@ CREATE TABLE students (
   year_level INTEGER NOT NULL,
   section TEXT,
   contact_number TEXT,
+  gmail_address_encrypted TEXT,
   address TEXT,
   company_id UUID REFERENCES companies(id),
   company_name TEXT,
@@ -343,3 +345,8 @@ INSERT INTO system_settings (key, value, description) VALUES
 ('school_name', 'Computer Communication Development Institute - Sorsogon', NULL),
 ('system_name', 'Web-Based OJT Monitoring System', NULL),
 ('default_required_hours', '500', 'Default required OJT hours for new students');
+
+-- Verified attendance adjustment history (additive for existing installations).
+ALTER TABLE public.dtr_records
+  ADD COLUMN IF NOT EXISTS attendance_adjustments jsonb NOT NULL DEFAULT '[]'::jsonb
+  CHECK (jsonb_typeof(attendance_adjustments) = 'array');

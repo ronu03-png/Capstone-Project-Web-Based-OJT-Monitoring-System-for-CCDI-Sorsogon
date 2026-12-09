@@ -1,3 +1,4 @@
+import { withVerifiedCompletedHours } from "@/services/ojt-hours";
 import Link from "next/link";
 import { ArrowLeft, Users } from "lucide-react";
 
@@ -32,7 +33,7 @@ export default async function StudentsByStatusPage({ params }: { params: Promise
     .eq("status", status as "NOT_STARTED" | "ONGOING" | "COMPLETED" | "FAILED")
     .order("last_name", { ascending: true });
 
-  const studentList = students ?? [];
+  const studentList = await withVerifiedCompletedHours(students ?? []);
 
   return (
     <div className="space-y-6">

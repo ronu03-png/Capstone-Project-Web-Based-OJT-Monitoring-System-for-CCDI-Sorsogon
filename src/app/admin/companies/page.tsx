@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, Users, MapPin, Phone, Mail } from "lucide-react";
+import { Building2, Users } from "lucide-react";
 
 import { supabaseAdmin } from "@/lib/db/supabase";
 
@@ -7,10 +7,10 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Pencil } from "lucide-react";
 
 import { AddCompanyForm } from "./add-company-form";
 import { CompanyFilters } from "./filter";
+import { companyLocationParts } from "@/lib/company-location";
 
 export default async function AdminCompaniesPage({
   searchParams,
@@ -22,7 +22,7 @@ export default async function AdminCompaniesPage({
   const location = sp.location ?? "";
 
   const [{ data: companies }, { data: students }] = await Promise.all([
-    supabaseAdmin.from("companies").select("*").order("name", { ascending: true }),
+    supabaseAdmin.from("companies").select("id, name, location, industry, is_it_company").order("name", { ascending: true }),
     supabaseAdmin.from("students").select("company_name"),
   ]);
 
@@ -46,11 +46,8 @@ export default async function AdminCompaniesPage({
     );
   }
 
-  // Filter by location ("Outside Sorsogon" contains "sorsogon", so exclude it explicitly)
-  const isSorsogon = (loc?: string | null) =>
-    !!loc && loc.toLowerCase().includes("sorsogon") && !loc.toLowerCase().includes("outside");
-  if (location === "sorsogon") filtered = filtered.filter((c) => isSorsogon(c.location));
-  else if (location === "outside") filtered = filtered.filter((c) => !isSorsogon(c.location));
+  if (location === "sorsogon") filtered = filtered.filter((c) => companyLocationParts(c.location).region === "Within Sorsogon");
+  else if (location === "outside") filtered = filtered.filter((c) => companyLocationParts(c.location).region === "Outside Sorsogon");
 
   const studentCounts = new Map<string, number>();
   studentList.forEach((s) => {
@@ -69,65 +66,47 @@ export default async function AdminCompaniesPage({
         actions={<AddCompanyForm />}
       />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-2">
-        <StatCard label="Total Companies" value={allCompanies.length} icon={Building2} />
-        <StatCard label="Total Deployed" value={totalDeployed} icon={Users} tone="success" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <StatCard label="Total Companies" value={allCompanies.length} icon={Building2} className="h-full" />
+        <StatCard label="Total Deployed" value={totalDeployed} icon={Users} tone="success" className="h-full" />
       </div>
 
       {/* Filters */}
       <Card className="p-4">
-        <CompanyFilters type={type} location={location} />
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <CompanyFilters type={type} location={location} />
+          <p className="shrink-0 text-xs text-muted-foreground">{filtered.length} compan{filtered.length === 1 ? "y" : "ies"}</p>
+        </div>
       </Card>
 
-      <div className="space-y-4">
+      <div className="grid gap-4 xl:grid-cols-2">
         {filtered.map((company) => {
           const deployedCount = studentCounts.get(company.name) ?? 0;
           return (
-            <Card key={company.id} className="p-5">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-lg font-semibold">{company.name}</h3>
-                    {company.is_it_company && (
-                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">IT</span>
-                    )}
-                    {company.industry && !company.is_it_company && (
-                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{company.industry}</span>
-                    )}
+            <Card key={company.id} className="company-card flex min-w-0 flex-col gap-0 overflow-hidden">
+              <div className="flex-1 border-b bg-primary/[0.03] p-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-[var(--soft-blue-bg)] dark:text-[var(--soft-blue-text)]">
+                    <Building2 className="size-5" aria-hidden="true" />
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {company.address ?? "No address"} &bull; {company.location ?? "No location"}
-                  </p>
-                  {company.industry && (
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Industry: {company.industry}
-                    </p>
-                  )}
-                  <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                    {company.contact_number && (
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="h-3 w-3" /> {company.contact_number}
-                      </span>
-                    )}
-                    {company.email && (
-                      <span className="inline-flex items-center gap-1">
-                        <Mail className="h-3 w-3" /> {company.email}
+                  <div className="min-w-0 space-y-1">
+                    <h2 className="text-base font-semibold leading-snug break-words">{company.name}</h2>
+                    {(company.industry || company.is_it_company) && (
+                      <span className="inline-block max-w-full rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:border-[var(--soft-blue-border)] dark:bg-[var(--soft-blue-bg)] dark:text-[var(--soft-blue-text)]">
+                        {company.industry || "Information Technology"}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-sm">
-                    <span className="font-medium">{deployedCount}</span>{" "}
-                    <span className="text-muted-foreground">student(s) deployed</span>
-                  </p>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/20 px-4 py-2.5">
+                <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="size-4 shrink-0" aria-hidden="true" />
+                  <span><span className="font-semibold text-foreground">{deployedCount}</span> student{deployedCount === 1 ? "" : "s"} deployed</span>
+                </p>
                 <div className="flex items-center gap-2">
                   <Button asChild variant="outline" size="sm">
-                    <Link href={`/admin/companies/${company.id}/edit`}>
-                      <Pencil className="mr-1 h-4 w-4" /> Edit
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/admin/companies/${company.id}`}>View Details</Link>
+                    <Link href={`/admin/companies/${company.id}`} aria-label={`View details for ${company.name}`}>View Details</Link>
                   </Button>
                 </div>
               </div>
@@ -136,7 +115,7 @@ export default async function AdminCompaniesPage({
         })}
 
         {filtered.length === 0 && (
-          <div className="rounded-xl border border-dashed p-12 text-center">
+          <div className="rounded-xl border border-dashed p-12 text-center xl:col-span-2">
             <Building2 className="mx-auto h-10 w-10 text-muted-foreground" />
             <h3 className="mt-3 text-lg font-medium">No Companies Found</h3>
             <p className="mt-1 text-sm text-muted-foreground">

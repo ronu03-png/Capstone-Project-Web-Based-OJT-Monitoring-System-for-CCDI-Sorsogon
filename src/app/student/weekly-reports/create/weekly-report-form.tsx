@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Plus, Trash2, AlertCircle } from "lucide-react";
@@ -8,6 +8,7 @@ import { ArrowLeft, Plus, Trash2, AlertCircle } from "lucide-react";
 import { createWeeklyReport, resubmitWeeklyReport } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/shared/page-header";
@@ -62,6 +63,36 @@ export default function WeeklyReportForm({
     (sum, a) => sum + (Number(a.hoursSpent) || 0),
     0
   );
+
+  // Auto-generate activity rows from date range (max 5)
+  useEffect(() => {
+    if (!weekStartDate || !weekEndDate) return;
+
+    const start = new Date(weekStartDate + "T00:00:00");
+    const end = new Date(weekEndDate + "T00:00:00");
+    if (start > end) return;
+
+    // Only auto-fill when there is no user-entered data yet
+    const hasUserData = activities.some((a) => a.date || a.activity || a.hoursSpent);
+    if (hasUserData) return;
+
+    const dates: string[] = [];
+    const current = new Date(start);
+    while (current <= end && dates.length < 5) {
+      dates.push(toInputDate(new Date(current)));
+      current.setDate(current.getDate() + 1);
+    }
+
+    setActivities(
+      dates.map((date) => ({
+        id: crypto.randomUUID(),
+        date,
+        hoursSpent: "",
+        activity: "",
+        remarks: "",
+      }))
+    );
+  }, [weekStartDate, weekEndDate]);
 
   function addRow() {
     if (activities.length >= 5) {
@@ -125,24 +156,28 @@ export default function WeeklyReportForm({
       }));
 
     startTransition(async () => {
-      const res = report
-        ? await resubmitWeeklyReport(report.id, {
-            weekNumber: Number(weekNumber),
-            weekStartDate,
-            weekEndDate,
-            activities: activitiesPayload,
-          })
-        : await createWeeklyReport({
-            studentId,
-            weekNumber: Number(weekNumber),
-            weekStartDate,
-            weekEndDate,
-            activities: activitiesPayload,
-          });
-      if (res.success) {
-        router.push("/student/weekly-reports");
-      } else {
-        setError(res.error ?? "Something went wrong.");
+      try {
+        const res = report
+          ? await resubmitWeeklyReport(report.id, {
+              weekNumber: Number(weekNumber),
+              weekStartDate,
+              weekEndDate,
+              activities: activitiesPayload,
+            })
+          : await createWeeklyReport({
+              studentId,
+              weekNumber: Number(weekNumber),
+              weekStartDate,
+              weekEndDate,
+              activities: activitiesPayload,
+            });
+        if (res.success) {
+          router.push("/student/weekly-reports");
+        } else {
+          setError(res.error ?? "Something went wrong.");
+        }
+      } catch {
+        setError("Connection failed. Please check your network and try again.");
       }
     });
   }
@@ -196,21 +231,19 @@ export default function WeeklyReportForm({
             </div>
             <div>
               <Label htmlFor="startDate">Start Date *</Label>
-              <Input
+              <DateInput
                 id="startDate"
-                type="date"
                 value={weekStartDate}
-                onChange={(e) => setWeekStartDate(e.target.value)}
+                onChange={setWeekStartDate}
                 required
               />
             </div>
             <div>
               <Label htmlFor="endDate">End Date *</Label>
-              <Input
+              <DateInput
                 id="endDate"
-                type="date"
                 value={weekEndDate}
-                onChange={(e) => setWeekEndDate(e.target.value)}
+                onChange={setWeekEndDate}
                 required
               />
             </div>
@@ -223,7 +256,7 @@ export default function WeeklyReportForm({
             <div>
               <h3 className="text-lg font-semibold">Weekly Activities</h3>
               <p className="text-xs text-muted-foreground">
-                Max 5 rows (matches official form). Total Hours: <strong>{totalHours.toFixed(1)} hrs</strong>
+                Max 5 rows (matches official form). Reported Hours: <strong>{totalHours.toFixed(1)} hrs</strong>
               </p>
             </div>
             <Button
@@ -245,10 +278,9 @@ export default function WeeklyReportForm({
               >
                 <div>
                   <Label className="text-xs">Date *</Label>
-                  <Input
-                    type="date"
+                  <DateInput
                     value={row.date}
-                    onChange={(e) => updateRow(row.id, "date", e.target.value)}
+                    onChange={(v) => updateRow(row.id, "date", v)}
                     required={index === 0}
                   />
                 </div>

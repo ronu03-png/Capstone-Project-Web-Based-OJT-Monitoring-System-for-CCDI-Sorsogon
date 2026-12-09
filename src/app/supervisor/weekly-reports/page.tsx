@@ -1,3 +1,5 @@
+import { approvedDtrHours, weeklyHoursIssue } from "@/lib/ojt-hours";
+import { getApprovedHoursRecords } from "@/services/ojt-hours";
 import { redirect } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 
@@ -21,14 +23,18 @@ export default async function SupervisorWeeklyReportsPage() {
 
   const { data: pendingReports } = await supabaseAdmin
     .from("weekly_reports")
-    .select("id, week_number, week_start_date, week_end_date, total_hours, student:students(first_name, last_name), activities:weekly_report_activities(*)")
+    .select("id, student_id, week_number, week_start_date, week_end_date, total_hours, student:students(first_name, last_name), activities:weekly_report_activities(*)")
     .in("student_id", studentIds)
     .in("status", ["SUBMITTED", "RESUBMITTED"])
     .order("week_number", { ascending: true });
 
+  const dtr = await getApprovedHoursRecords(studentIds);
+
   const reportList = (pendingReports ?? []).map((r) => {
     const s = Array.isArray(r.student) ? r.student[0] : r.student;
     return {
+      verifiedHours: approvedDtrHours(dtr, r.student_id, r.week_start_date, r.week_end_date),
+      hoursIssue: weeklyHoursIssue(r, dtr),
       id: r.id,
       week_number: r.week_number,
       week_period: `${formatDate(r.week_start_date)} - ${formatDate(r.week_end_date)}`,

@@ -1,23 +1,25 @@
 import { GraduationCap, Building2, User, Calendar, MapPin, CheckCircle2, ListChecks, Loader2 } from "lucide-react";
+import { Suspense } from "react";
 
 import { getCurrentUser } from "@/lib/auth/dal";
 import { supabaseAdmin } from "@/lib/db/supabase";
 import { getRequiredHoursByCourse } from "@/lib/course-hours";
 import { formatDate, formatHours } from "@/lib/format";
 
-import { PageHeader } from "@/components/shared/page-header";
+import { DashboardHeader } from "@/components/shared/dashboard-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ChartCard } from "@/components/shared/chart-card";
 import { Progress } from "@/components/ui/progress";
 import { Card } from "@/components/ui/card";
+import { StudentCompanyCalendar, StudentCalendarPlaceholder } from "./company-calendar";
 
 export default async function StudentOjtPage() {
   const user = await getCurrentUser();
   if (!user.student) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My OJT" description="Your on-the-job training overview." />
+        <DashboardHeader title="My OJT" description="Your on-the-job training overview." actionLabel="View Daily Time Record" actionHref="/student/dtr" />
         <EmptyState icon={GraduationCap} title="No OJT profile found" description="Please contact the administrator to set up your OJT profile." />
       </div>
     );
@@ -31,7 +33,7 @@ export default async function StudentOjtPage() {
   if (!student) {
     return (
       <div className="space-y-6">
-        <PageHeader title="My OJT" description="Your on-the-job training overview." />
+        <DashboardHeader title="My OJT" description="Your on-the-job training overview." actionLabel="View Daily Time Record" actionHref="/student/dtr" />
         <EmptyState icon={GraduationCap} title="No OJT profile found" description="Please contact the administrator to set up your OJT profile." />
       </div>
     );
@@ -46,12 +48,12 @@ export default async function StudentOjtPage() {
   const totalTasks = completedTasks + ongoingTasks + undoneTasks;
   const pendingTasks = ongoingTasks + undoneTasks;
 
-  const progressPct = requiredHours > 0 ? Math.min(100, (student.completed_hours / requiredHours) * 100) : 0;
-  const remainingHours = Math.max(requiredHours - student.completed_hours, 0);
+  const progressPct = requiredHours > 0 ? Math.min(100, (user.student.completedHours / requiredHours) * 100) : 0;
+  const remainingHours = Math.max(requiredHours - user.student.completedHours, 0);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="My OJT" description="Your on-the-job training placement and progress." />
+      <DashboardHeader title="My OJT" description="Your on-the-job training placement and progress." actionLabel="View Daily Time Record" actionHref="/student/dtr" />
 
       {/* Company & Supervisor Card */}
       <Card className="p-6">
@@ -78,7 +80,7 @@ export default async function StudentOjtPage() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground uppercase">Assigned Supervisor</p>
-                  <p className="text-sm font-medium">{student.supervisor_name ?? "Not assigned"}</p>
+                  <p className="text-sm font-semibold">{student.supervisor_name ?? "Not assigned"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 rounded-lg border p-3">
@@ -102,12 +104,16 @@ export default async function StudentOjtPage() {
         </div>
       </Card>
 
+      <Suspense fallback={<StudentCalendarPlaceholder message="Loading your company calendar…" />}>
+        <StudentCompanyCalendar companyId={student.company_id} companyName={student.company_name} />
+      </Suspense>
+
       {/* OJT Hours Progress */}
       <ChartCard title="OJT Hours Progress" description={`${student.course} program requires ${formatHours(requiredHours)}`}>
         <div className="space-y-4">
           <Progress value={progressPct} className="h-4" />
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{formatHours(student.completed_hours)} completed</span>
+            <span className="text-muted-foreground">{formatHours(user.student.completedHours)} completed</span>
             <span className="font-medium">{progressPct.toFixed(1)}%</span>
           </div>
           <div className="grid grid-cols-3 gap-4 text-center">
@@ -116,7 +122,7 @@ export default async function StudentOjtPage() {
               <p className="text-xs text-muted-foreground">Required Hours</p>
             </div>
             <div className="rounded-lg border p-3">
-              <p className="text-lg font-bold text-green-600">{formatHours(student.completed_hours)}</p>
+              <p className="text-lg font-bold text-green-600">{formatHours(user.student.completedHours)}</p>
               <p className="text-xs text-muted-foreground">Completed Hours</p>
             </div>
             <div className="rounded-lg border p-3">

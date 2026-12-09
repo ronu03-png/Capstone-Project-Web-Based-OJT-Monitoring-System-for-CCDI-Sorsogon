@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { Bell } from "lucide-react";
+import { useEffect, useState, useTransition } from "react";
+import { Bell, AlertCircle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { markNotificationReadAction } from "@/lib/notification-actions";
+import {
+  getNotificationPreviewsAction,
+  markNotificationReadAction,
+} from "@/lib/notification-actions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,27 +27,44 @@ export interface NotificationPreview {
   isRead: boolean;
 }
 
-export function NotificationBell({
-  notifications,
-  unreadCount,
-  viewAllHref,
-}: {
-  notifications: NotificationPreview[];
-  unreadCount: number;
-  viewAllHref: string;
-}) {
+export function NotificationBell({ viewAllHref }: { viewAllHref: string }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
+  const [notifications, setNotifications] = useState<NotificationPreview[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [fetchError, setFetchError] = useState(false);
+
+  function load() {
+    startTransition(async () => {
+      try {
+        const res = await getNotificationPreviewsAction();
+        setNotifications(res.notifications);
+        setUnreadCount(res.unreadCount);
+        setFetchError(false);
+      } catch {
+        setFetchError(true);
+      }
+    });
+  }
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   function openNotification(n: NotificationPreview) {
     const href = n.link ?? viewAllHref;
+    router.push(href);
     if (!n.isRead) {
       startTransition(async () => {
-        await markNotificationReadAction(n.id);
-        router.push(href);
+        try {
+          await markNotificationReadAction(n.id);
+          load();
+        } catch {
+          // silently fail; badge will refresh on next interval
+        }
       });
-    } else {
-      router.push(href);
     }
   }
 
@@ -66,7 +86,11 @@ export function NotificationBell({
           Notifications {unreadCount > 0 && `(${unreadCount})`}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {notifications.length === 0 ? (
+        {fetchError ? (
+          <p className="flex items-center justify-center gap-1 px-2 py-6 text-center text-sm text-red-600">
+            <AlertCircle className="h-4 w-4" /> Could not load notifications.
+          </p>
+        ) : notifications.length === 0 ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">
             You&apos;re all caught up.
           </p>

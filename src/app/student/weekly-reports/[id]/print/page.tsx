@@ -36,7 +36,7 @@ export default async function StudentWeeklyReportPrintPage({ params }: { params:
 
   return (
     <div className="mx-auto max-w-[800px] p-6 print:p-0">
-      <PrintActions reportId={id} />
+      <PrintActions reportId={id} backHref={`/student/weekly-reports/${id}`} />
 
       <div id="weekly-report-document" className="bg-white p-6 print:p-0">
         {/* Header */}

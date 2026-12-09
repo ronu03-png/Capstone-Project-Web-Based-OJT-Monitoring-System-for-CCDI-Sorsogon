@@ -1,4 +1,5 @@
 // Minimal Supabase Database Types
+import type { AttendanceAdjustment } from "@/lib/attendance-adjustment";
 // This is a simplified version - full types can be generated with:
 // npx supabase gen types typescript --project-id wryzpscsrfhktixspqmj --schema public > src/lib/db/database.types.ts
 
@@ -7,7 +8,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type UserRole = "ADMIN" | "SUPERVISOR" | "STUDENT";
 export type UserStatus = "ACTIVE" | "DISABLED" | "PENDING";
 export type OjtStatus = "NOT_STARTED" | "ONGOING" | "COMPLETED" | "FAILED";
-export type DtrStatus = "PRESENT" | "LATE" | "ABSENT" | "EXCUSED";
+export type DtrStatus = "PRESENT" | "LATE" | "ABSENT" | "EXCUSED" | "HOLIDAY";
 export type DtrApprovalStatus = "PENDING" | "SUPERVISOR_APPROVED" | "ADMIN_APPROVED" | "REJECTED" | "RESUBMITTED";
 export type WeeklyReportStatus = "DRAFT" | "SUBMITTED" | "SUPERVISOR_APPROVED" | "ADMIN_APPROVED" | "REJECTED" | "RESUBMITTED";
 export type TaskStatus = "COMPLETED" | "ONGOING" | "UNDONE";
@@ -51,6 +52,7 @@ export interface Database {
           year_level: number;
           section: string | null;
           contact_number: string | null;
+          gmail_address_encrypted: string | null;
           address: string | null;
           company_id: string | null;
           company_name: string | null;
@@ -78,6 +80,7 @@ export interface Database {
       };
       dtr_records: {
         Row: {
+          attendance_adjustments: AttendanceAdjustment[];
           id: string;
           student_id: string;
           date: string;
@@ -278,6 +281,7 @@ export interface Database {
           contact_number: string | null;
           email: string | null;
           is_it_company: boolean;
+          is_school_placement: boolean;
           logo_url: string | null;
           created_at: string;
           updated_at: string;

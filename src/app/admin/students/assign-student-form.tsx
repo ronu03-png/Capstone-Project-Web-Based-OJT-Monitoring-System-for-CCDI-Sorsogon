@@ -46,12 +46,17 @@ export function AssignStudentForm({
     if (needsSupervisor) formData.set("supervisorId", supervisorId);
     else if (currentSupervisorId) formData.set("supervisorId", currentSupervisorId);
 
-    const result = await assignStudentAction(formData);
-    setLoading(false);
-    if (result?.error) {
-      setMessage(result.error);
-    } else {
-      setOpen(false);
+    try {
+      const result = await assignStudentAction(formData);
+      if (result?.error) {
+        setMessage(result.error);
+      } else {
+        setOpen(false);
+      }
+    } catch {
+      setMessage("Connection failed. Please check your network and try again.");
+    } finally {
+      setLoading(false);
     }
   }
 

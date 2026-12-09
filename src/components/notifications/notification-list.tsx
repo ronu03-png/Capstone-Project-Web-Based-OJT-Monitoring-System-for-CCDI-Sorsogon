@@ -27,11 +27,18 @@ export function NotificationList({ notifications }: { notifications: Notificatio
   const [, startTransition] = useTransition();
 
   function open(n: NotificationItem) {
-    startTransition(async () => {
-      if (!n.is_read) await markNotificationReadAction(n.id);
-      if (n.link) router.push(n.link);
-      else router.refresh();
-    });
+    if (n.link) router.push(n.link);
+    else router.refresh();
+    if (!n.is_read) {
+      startTransition(async () => {
+        try {
+          await markNotificationReadAction(n.id);
+          router.refresh();
+        } catch {
+          // silently fail
+        }
+      });
+    }
   }
 
   return (
@@ -77,8 +84,12 @@ export function MarkAllReadButton({ hasUnread }: { hasUnread: boolean }) {
       disabled={!hasUnread || pending}
       onClick={() =>
         startTransition(async () => {
-          await markAllNotificationsReadAction();
-          router.refresh();
+          try {
+            await markAllNotificationsReadAction();
+            router.refresh();
+          } catch {
+            // silently fail
+          }
         })
       }
     >

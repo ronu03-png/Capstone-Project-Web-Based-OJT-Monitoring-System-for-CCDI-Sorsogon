@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Plus } from "lucide-react";
 import { createCompanyAction } from "./actions";
+import { CompanyLocationFields } from "./location-fields";
+import { ContactNumberField } from "@/components/shared/contact-number-field";
+import { SchoolPlacementField } from "./school-placement-field";
 
 const INDUSTRIES = [
   "Government / Public Sector",
@@ -34,14 +37,19 @@ export function AddCompanyForm() {
     setLoading(true);
     setMessage(null);
 
-    const formData = new FormData(form);
-    const result = await createCompanyAction(formData);
-    setLoading(false);
-    if (result?.error) {
-      setMessage(result.error);
-    } else {
-      setOpen(false);
-      form.reset();
+    try {
+      const formData = new FormData(form);
+      const result = await createCompanyAction(formData);
+      if (result?.error) {
+        setMessage(result.error);
+      } else {
+        setOpen(false);
+        form.reset();
+      }
+    } catch {
+      setMessage("Connection failed. Please check your network and try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -52,7 +60,7 @@ export function AddCompanyForm() {
           <Plus className="mr-1 h-4 w-4" /> Add Company
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80">
+      <PopoverContent className="max-h-[calc(100dvh-2rem)] w-80 overflow-y-auto">
         <form onSubmit={handleSubmit} className="space-y-3">
           <p className="text-sm font-medium">Add Company</p>
           <div>
@@ -76,15 +84,14 @@ export function AddCompanyForm() {
               ))}
             </select>
           </div>
-          <div>
-            <label className="text-xs text-muted-foreground">Contact Number</label>
-            <Input name="contactNumber" className="mt-1" />
-          </div>
+          <CompanyLocationFields key={String(open)} idPrefix="new-company" />
+          <SchoolPlacementField />
+          <ContactNumberField key={`contact-${open}`} id="new-company-contact" />
           <div>
             <label className="text-xs text-muted-foreground">Email</label>
             <Input name="email" type="email" className="mt-1" />
           </div>
-          {message && <p className={`text-xs ${message.includes("error") ? "text-red-600" : "text-green-600"}`}>{message}</p>}
+          {message && <p role="alert" className="text-xs text-destructive">{message}</p>}
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={loading} className="flex-1">
               {loading ? "Adding..." : "Add Company"}

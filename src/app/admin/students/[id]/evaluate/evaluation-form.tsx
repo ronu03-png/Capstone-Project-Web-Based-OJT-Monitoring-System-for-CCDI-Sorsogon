@@ -105,36 +105,45 @@ export default function EvaluationForm({
     );
   }
 
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setSubmitError(null);
     startTransition(async () => {
-      const res = await createOjtEvaluation({
-        studentId,
-        department,
-        trainingPeriod,
-        supervisorName,
-        evaluationDate,
-        qualityOfWork: scores["qualityOfWork"] ?? null,
-        productivityEfficiency: scores["productivityEfficiency"] ?? null,
-        accuracyAttentionToDetail: scores["accuracyAttentionToDetail"] ?? null,
-        abilityToFollowInstructions: scores["abilityToFollowInstructions"] ?? null,
-        abilityToWorkIndependently: scores["abilityToWorkIndependently"] ?? null,
-        understandingOfTasks: scores["understandingOfTasks"] ?? null,
-        technicalSkills: scores["technicalSkills"] ?? null,
-        problemSolvingSkills: scores["problemSolvingSkills"] ?? null,
-        abilityToLearnApplyFeedback: scores["abilityToLearnApplyFeedback"] ?? null,
-        punctualityAttendance: scores["punctualityAttendance"] ?? null,
-        initiative: scores["initiative"] ?? null,
-        responsibilityDependability: scores["responsibilityDependability"] ?? null,
-        professionalBehavior: scores["professionalBehavior"] ?? null,
-        communicationSkills: scores["communicationSkills"] ?? null,
-        teamworkCollaboration: scores["teamworkCollaboration"] ?? null,
-        customerClientInteraction: scores["customerClientInteraction"] ?? null,
-        comments,
-        evaluatorSignature,
-      });
-      if (res.success) {
-        router.push(`/admin/students/${studentId}`);
+      try {
+        const res = await createOjtEvaluation({
+          studentId,
+          department,
+          trainingPeriod,
+          supervisorName,
+          evaluationDate,
+          qualityOfWork: scores["qualityOfWork"] ?? null,
+          productivityEfficiency: scores["productivityEfficiency"] ?? null,
+          accuracyAttentionToDetail: scores["accuracyAttentionToDetail"] ?? null,
+          abilityToFollowInstructions: scores["abilityToFollowInstructions"] ?? null,
+          abilityToWorkIndependently: scores["abilityToWorkIndependently"] ?? null,
+          understandingOfTasks: scores["understandingOfTasks"] ?? null,
+          technicalSkills: scores["technicalSkills"] ?? null,
+          problemSolvingSkills: scores["problemSolvingSkills"] ?? null,
+          abilityToLearnApplyFeedback: scores["abilityToLearnApplyFeedback"] ?? null,
+          punctualityAttendance: scores["punctualityAttendance"] ?? null,
+          initiative: scores["initiative"] ?? null,
+          responsibilityDependability: scores["responsibilityDependability"] ?? null,
+          professionalBehavior: scores["professionalBehavior"] ?? null,
+          communicationSkills: scores["communicationSkills"] ?? null,
+          teamworkCollaboration: scores["teamworkCollaboration"] ?? null,
+          customerClientInteraction: scores["customerClientInteraction"] ?? null,
+          comments,
+          evaluatorSignature,
+        });
+        if (res?.error) {
+          setSubmitError(res.error);
+        } else if (res.success) {
+          router.push(`/admin/students/${studentId}`);
+        }
+      } catch {
+        setSubmitError("Connection failed. Please check your network and try again.");
       }
     });
   }
@@ -247,6 +256,9 @@ export default function EvaluationForm({
           </div>
         </Card>
 
+        {submitError && (
+          <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">{submitError}</div>
+        )}
         <div className="flex justify-end">
           <Button type="submit" disabled={isPending}>
             {isPending ? "Saving..." : "Save Evaluation"}

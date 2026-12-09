@@ -100,7 +100,7 @@ export default async function ReportFilterPage({
                 <ul className="space-y-1.5 rounded-lg border bg-muted/20 px-3 py-2">
                   {members.map((s) => (
                     <li key={s.id} className="flex items-center justify-between text-sm">
-                      <span className="font-medium">{s.last_name}, {s.first_name}</span>
+                      <span className="font-semibold">{s.last_name}, {s.first_name}</span>
                       <div className="flex items-center gap-2">
                         <StatusBadge status={s.status} className="text-[10px]" />
                         <span className="text-xs text-muted-foreground">{s.student_id} &middot; {s.course} {s.year_level}-{s.section}</span>

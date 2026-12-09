@@ -1,4 +1,7 @@
 import "server-only";
+import { readStudentGmail } from "@/lib/student-gmail";
+import { getApprovedHoursRecords } from "@/services/ojt-hours";
+import { approvedDtrHours } from "@/lib/ojt-hours";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -71,7 +74,7 @@ export const getCurrentUser = cache(async () => {
   const session = await verifySession();
   const { data: user, error } = await supabaseAdmin
     .from("users")
-    .select("*, student:students(id, student_id, course, year_level, status, required_hours, completed_hours, company_name, designation)")
+    .select("*, student:students(id, student_id, course, year_level, status, required_hours, completed_hours, company_name, designation, gmail_address_encrypted)")
     .eq("id", session.userId)
     .single();
 
@@ -79,7 +82,17 @@ export const getCurrentUser = cache(async () => {
     redirect("/logout");
   }
 
-  return mapUser(user);
+  const student = Array.isArray(user.student) ? user.student[0] : user.student;
+  if (student) {
+    const dtr = await getApprovedHoursRecords([student.id]);
+    student.completed_hours = approvedDtrHours(dtr, student.id);
+  }
+  return {
+    ...mapUser({ ...user, student }),
+    gmailAddress: user.role === "STUDENT" && student
+      ? await readStudentGmail(student.gmail_address_encrypted, student.id)
+      : undefined,
+  };
 });
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;

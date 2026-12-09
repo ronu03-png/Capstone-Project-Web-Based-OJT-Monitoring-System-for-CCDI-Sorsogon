@@ -4,7 +4,7 @@ import { ArrowLeft, Printer, Clock, Calendar, Pencil, AlertCircle } from "lucide
 
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getWeeklyReportById } from "@/services/weekly-reports";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatHours } from "@/lib/format";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -61,10 +61,10 @@ export default async function StudentWeeklyReportDetailPage({ params }: { params
             </p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Total Hours</p>
+            <p className="text-xs text-muted-foreground">Reported Hours</p>
             <p className="flex items-center gap-1 text-sm font-medium">
               <Clock className="size-3.5 text-muted-foreground" />
-              {report.totalHours.toFixed(1)} hrs
+              {formatHours(report.totalHours)}
             </p>
           </div>
           <div>
@@ -73,6 +73,8 @@ export default async function StudentWeeklyReportDetailPage({ params }: { params
           </div>
         </div>
       </Card>
+
+      <Card className="p-4"><p className="text-sm font-medium">Verified DTR Hours: {formatHours(report.verifiedHours)}</p><p className="text-xs text-muted-foreground">Approved attendance within this report’s date range. Only approved DTR hours count toward OJT progress.</p>{report.hoursMismatch && <p className="mt-2 text-sm text-amber-700">Reported activity hours do not match approved attendance. Review the report and DTR dates before approval.</p>}</Card>
 
       {/* Rejection notice */}
       {isRejected && report.rejectionReason && (

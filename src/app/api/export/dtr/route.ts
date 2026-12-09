@@ -1,11 +1,17 @@
+import { OFFICIAL_DTR_FILTER } from "@/lib/attendance";
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/db/supabase";
+import { requireRole } from "@/lib/auth/dal";
 
 export async function GET() {
-  const { data: records } = await supabaseAdmin
+  await requireRole(["ADMIN"]);
+  const { data: records, error } = await supabaseAdmin
     .from("dtr_records")
     .select("*, student:students(student_id, first_name, last_name)")
+    .in("approval_status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"]).or(OFFICIAL_DTR_FILTER)
     .order("date", { ascending: false });
+
+  if (error) return NextResponse.json({ error: "Could not export official DTR records." }, { status: 500 });
 
   const headers = [
     "Student ID", "Student Name", "Date", "Time In", "Time Out",

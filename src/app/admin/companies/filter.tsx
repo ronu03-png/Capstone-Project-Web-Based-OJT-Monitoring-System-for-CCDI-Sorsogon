@@ -21,7 +21,7 @@ const TYPE_OPTIONS = [
 
 const LOCATION_OPTIONS = [
   { value: "", label: "All Locations" },
-  { value: "sorsogon", label: "Sorsogon City" },
+  { value: "sorsogon", label: "Within Sorsogon" },
   { value: "outside", label: "Outside Sorsogon" },
 ];
 

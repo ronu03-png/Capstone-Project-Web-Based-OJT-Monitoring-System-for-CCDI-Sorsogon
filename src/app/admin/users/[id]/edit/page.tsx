@@ -16,7 +16,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
   const [{ data: user }, { data: companies }, { data: supervisors }] = await Promise.all([
     supabaseAdmin
       .from("users")
-      .select("id, email, username, role, status, first_name, last_name, company_id, student:students(id, student_id, course, year_level, section, required_hours, company_id, supervisor_id, status, start_date, expected_end_date, designation, schedule_time_in, schedule_time_out, schedule_break_start, schedule_break_end)")
+      .select("id, email, username, role, status, first_name, last_name, phone, company_id, student:students(id, student_id, contact_number, course, year_level, section, required_hours, company_id, supervisor_id, status, start_date, expected_end_date, designation, schedule_time_in, schedule_time_out, schedule_break_start, schedule_break_end)")
       .eq("id", id)
       .single(),
     supabaseAdmin.from("companies").select("id, name").order("name", { ascending: true }),
@@ -34,6 +34,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
     firstName: user.first_name ?? "",
     lastName: user.last_name ?? "",
     username: user.username ?? "",
+    phone: user.phone ?? studentRel?.contact_number ?? "",
     companyId: user.company_id ?? "",
     student: studentRel
       ? {
@@ -57,13 +58,17 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
       : null,
   };
 
-  // Deduplicate companies by name
-  const seen = new Set<string>();
-  const companyList = (companies ?? []).filter((c) => {
-    if (seen.has(c.name)) return false;
-    seen.add(c.name);
-    return true;
-  });
+  // Deduplicate companies by name — prefer the row the student is assigned to
+  // so the Assigned Company dropdown always shows the correct selection
+  const preferredId = studentRel?.company_id ?? user.company_id;
+  const byName = new Map<string, { id: string; name: string }>();
+  for (const c of companies ?? []) {
+    const prev = byName.get(c.name);
+    if (!prev || (prev.id !== preferredId && c.id === preferredId)) {
+      byName.set(c.name, c);
+    }
+  }
+  const companyList = [...byName.values()];
 
   const supervisorList = (supervisors ?? []).map((s) => ({
     id: s.id,
@@ -78,7 +83,7 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
         actions={
           <Button asChild variant="outline" size="sm">
             <Link href="/admin/users">
-              <ArrowLeft className="mr-1 h-4 w-4" /> Back to User Management
+              <ArrowLeft className="mr-1 h-4 w-4" /> Back to Account Directory
             </Link>
           </Button>
         }

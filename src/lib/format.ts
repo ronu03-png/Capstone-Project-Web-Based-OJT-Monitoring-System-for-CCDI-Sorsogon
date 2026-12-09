@@ -20,7 +20,7 @@ export function formatRelativeTime(date: Date | string) {
 }
 
 export function formatHours(hours: number) {
-  return `${Math.round(hours * 10) / 10} hrs`;
+  return `${Number(hours.toFixed(2))} hrs`;
 }
 
 export function formatPercent(value: number, digits = 0) {

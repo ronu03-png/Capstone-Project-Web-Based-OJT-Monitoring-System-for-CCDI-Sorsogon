@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { Users, TrendingUp, CheckCircle2, Clock } from "lucide-react";
+import { Users, TrendingUp, Building2, Percent } from "lucide-react";
 
 import { getAdminDashboardStats } from "@/services/dashboard";
 
-import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
-import { Button } from "@/components/ui/button";
+import { DashboardHeader } from "@/components/shared/dashboard-header";
 import { DashboardCharts } from "./dashboard-charts";
 
 const VARIANT_COLOR: Record<string, string> = {
@@ -26,53 +25,46 @@ export default async function AdminDashboardPage() {
     { name: "Failed", key: "FAILED", value: stats.failedCount, color: VARIANT_COLOR["danger"] },
   ];
 
-  function hueFromString(str: string) {
-    let hash = 0;
-    for (let i = 0; i < str.length; i++) {
-      hash = str.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const phi = 0.618033988749895;
-    const h = Math.abs(hash) * phi;
-    return Math.round((h - Math.floor(h)) * 360);
-  }
-
-  const courseData = stats.courseStats.map((c) => ({
-    name: c.course,
-    value: c.count,
-    color: `hsl(${hueFromString(c.course)}, 70%, 50%)`,
+  const chartPalette = ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#db2777", "#475569", "#0891b2", "#be123c"];
+  const courseData = stats.courseStats.map((course, index) => ({
+    name: course.course,
+    value: course.count,
+    color: chartPalette[index % chartPalette.length],
   }));
-
-  const companyData = stats.companyStats.map((c) => ({
-    label: c.name,
-    value: c.count,
-    color: `hsl(${hueFromString(c.name)}, 65%, 55%)`,
+  const companyData = stats.companyStats.map((company, index) => ({
+    label: company.name,
+    value: company.count,
+    color: chartPalette[(index + 1) % chartPalette.length],
   }));
 
   return (
     <div className="space-y-5">
-      <PageHeader
+      <DashboardHeader
         title="Admin Dashboard"
-        description="System-wide overview of students and OJT progress."
-        actions={
-          <Button asChild>
-            <Link href="/admin/students">Manage Students</Link>
-          </Button>
-        }
+        description="An overview of student deployment and OJT progress."
+        actionLabel="View Student OJT Records"
+        actionHref="/admin/students"
       />
 
       {/* Essential Stats — 4 clean cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Link href="/admin/students" className="transition hover:opacity-80">
-          <StatCard label="Students" value={stats.totalStudents} icon={Users} />
+      <div className="grid auto-rows-fr grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
+        <Link href="/admin/students" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Total Deployed" value={stats.deployedCount} icon={Building2} tone="info" className="h-full transition group-hover:shadow-md" />
         </Link>
-        <Link href="/admin/reports/ongoing" className="transition hover:opacity-80">
-          <StatCard label="Ongoing" value={stats.ongoingCount} icon={TrendingUp} tone="info" />
+        <Link href="/admin/students/view/not-deployed" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Not Deployed" value={stats.notDeployedCount} icon={Users} tone="default" className="h-full transition group-hover:shadow-md" />
         </Link>
-        <Link href="/admin/reports/completed" className="transition hover:opacity-80">
-          <StatCard label="Completed" value={stats.completedCount} icon={CheckCircle2} tone="success" />
+        <Link href="/admin/students" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard
+            label="Deployment Rate"
+            value={`${stats.totalStudents > 0 ? ((stats.deployedCount / stats.totalStudents) * 100).toFixed(1) : 0}%`}
+            icon={Percent}
+            tone="success"
+            className="h-full transition group-hover:shadow-md"
+          />
         </Link>
-        <Link href="/admin/reports" className="transition hover:opacity-80">
-          <StatCard label="Total Hours" value={`${stats.totalCompletedHours.toFixed(0)}h`} icon={Clock} tone="warning" />
+        <Link href="/admin/reports" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Total Students" value={stats.totalStudents} icon={TrendingUp} tone="warning" className="h-full transition group-hover:shadow-md" />
         </Link>
       </div>
 

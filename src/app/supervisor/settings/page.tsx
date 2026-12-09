@@ -6,5 +6,5 @@ export default async function SupervisorSettingsPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  return <SettingsPage basePath="/supervisor" />;
+  return <SettingsPage />;
 }

@@ -18,6 +18,9 @@ const STATUS_MAP: Record<string, StatusMeta> = {
   SUBMITTED: { label: "Submitted", variant: "info" },
   UNDER_REVIEW: { label: "Under Review", variant: "warning" },
   APPROVED: { label: "Approved", variant: "success" },
+  SUPERVISOR_APPROVED: { label: "Supervisor Approved", variant: "success" },
+  // Preserve historical records without implying a second approval stage.
+  ADMIN_APPROVED: { label: "Approved", variant: "success" },
   REJECTED: { label: "Rejected", variant: "danger" },
   REVISION_REQUIRED: { label: "Revision Required", variant: "warning" },
   NOT_SUBMITTED: { label: "Not Submitted", variant: "neutral" },
@@ -25,10 +28,12 @@ const STATUS_MAP: Record<string, StatusMeta> = {
   // Attendance
   PRESENT: { label: "Present", variant: "success" },
   LATE: { label: "Late", variant: "warning" },
+  UNVERIFIED_ABSENCE: { label: "Unverified Absence", variant: "warning" },
+  RESUBMITTED: { label: "Resubmitted", variant: "info" },
   ABSENT: { label: "Absent", variant: "danger" },
   EXCUSED: { label: "Excused", variant: "info" },
   HALF_DAY: { label: "Half Day", variant: "warning" },
-  HOLIDAY: { label: "Holiday", variant: "neutral" },
+  HOLIDAY: { label: "Holiday", variant: "info" },
 
   // Daily log
   PENDING: { label: "Pending", variant: "warning" },

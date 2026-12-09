@@ -1,3 +1,4 @@
+import { withVerifiedCompletedHours } from "@/services/ojt-hours";
 import Link from "next/link";
 import { ArrowLeft, GraduationCap } from "lucide-react";
 
@@ -33,7 +34,7 @@ export default async function StudentsByCoursePage({ params }: { params: Promise
     .eq("course", decodedCourse)
     .order("last_name", { ascending: true });
 
-  const studentList = students ?? [];
+  const studentList = await withVerifiedCompletedHours(students ?? []);
 
   return (
     <div className="space-y-6">

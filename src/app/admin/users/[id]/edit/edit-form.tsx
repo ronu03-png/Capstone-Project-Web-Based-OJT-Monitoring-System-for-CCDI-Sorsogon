@@ -7,8 +7,9 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ContactNumberField } from "@/components/shared/contact-number-field";
 
-import { updateUserAction } from "../../actions";
+import { updateUserAction, deleteUserAction } from "../../actions";
 
 type UserData = {
   id: string;
@@ -17,6 +18,7 @@ type UserData = {
   firstName: string;
   lastName: string;
   username: string;
+  phone: string;
   companyId: string;
   student: {
     id: string;
@@ -70,13 +72,18 @@ export function UserEditForm({
     setLoading(true);
     setError(null);
 
-    const formData = new FormData(e.currentTarget);
-    const result = await updateUserAction(formData);
-    setLoading(false);
-    if (result?.error) {
-      setError(result.error);
-    } else {
-      router.push("/admin/users");
+    try {
+      const formData = new FormData(e.currentTarget);
+      const result = await updateUserAction(formData);
+      if (result?.error) {
+        setError(result.error);
+      } else {
+        router.push("/admin/users");
+      }
+    } catch {
+      setError("Connection failed. Please check your network and try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -91,12 +98,13 @@ export function UserEditForm({
       )}
 
       <input type="hidden" name="userId" value={user.id} />
+      <ContactNumberField id="account-contact" defaultValue={user.phone} />
       <input type="hidden" name="role" value={user.role} />
       {user.student && <input type="hidden" name="studentRecordId" value={user.student.id} />}
 
       <div className="mb-2 rounded-lg border bg-muted/30 px-4 py-3">
-        <p className="text-sm font-medium">{user.lastName}, {user.firstName}</p>
-        <p className="text-xs text-muted-foreground">{user.role} &bull; {user.username}</p>
+        <p className="text-sm font-semibold">{user.lastName}, {user.firstName}</p>
+        <p className="text-xs text-muted-foreground">{user.role === "STUDENT" ? "Student" : user.role === "SUPERVISOR" ? "Supervisor" : "Administrator"} &bull; {user.username}</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -287,12 +295,48 @@ export function UserEditForm({
         </div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={loading}>
           {loading ? "Saving..." : "Save Changes"}
         </Button>
         <Button type="button" variant="outline" onClick={() => router.push("/admin/users")}>
           Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={loading}
+          onClick={async () => {
+            const name = `${user.firstName} ${user.lastName}`;
+            const confirmed = window.confirm(
+              `Are you sure you want to delete the account for "${name}"?\n\n` +
+              `Account type: ${user.role === "STUDENT" ? "Student" : "Supervisor"}\n\n` +
+              `This action cannot be undone. ` +
+              (user.role === "SUPERVISOR"
+                ? "If students are assigned to this supervisor, deletion will be blocked."
+                : "All related records (DTR, reports, tasks, evaluations) will also be removed.")
+            );
+            if (!confirmed) return;
+            setLoading(true);
+            setError(null);
+            try {
+              const fd = new FormData();
+              fd.set("userId", user.id);
+              fd.set("role", user.role);
+              const result = await deleteUserAction(fd);
+              if (result?.error) {
+                setError(result.error);
+              } else {
+                router.push("/admin/users");
+              }
+            } catch {
+              setError("Connection failed. Please check your network and try again.");
+            } finally {
+              setLoading(false);
+            }
+          }}
+        >
+          Delete Account
         </Button>
       </div>
     </form>

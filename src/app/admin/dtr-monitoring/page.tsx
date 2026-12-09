@@ -1,5 +1,9 @@
+import { OFFICIAL_DTR_FILTER } from "@/lib/attendance";
+import { HolidayCalendarSection } from "@/components/attendance/holiday-calendar-section";
+import { withVerifiedCompletedHours } from "@/services/ojt-hours";
+import { hasAttendancePunches } from "@/lib/attendance";
 import Link from "next/link";
-import { Clock, Users, AlertCircle, TrendingUp } from "lucide-react";
+import { Clock, Users, TrendingUp } from "lucide-react";
 
 import { supabaseAdmin } from "@/lib/db/supabase";
 import { formatHours } from "@/lib/format";
@@ -7,78 +11,107 @@ import { formatHours } from "@/lib/format";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { Card } from "@/components/ui/card";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Progress } from "@/components/ui/progress";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminDtrMonitoringPage() {
-  const [{ data: students }, { data: allDtr }] = await Promise.all([
+  const [{ data: students, error: studentError }, { data: allDtr, error: dtrError }] = await Promise.all([
     supabaseAdmin.from("students").select("*").eq("archived", false).order("last_name", { ascending: true }),
-    supabaseAdmin.from("dtr_records").select("status, approval_status"),
+    supabaseAdmin.from("dtr_records").select("student_id, status, approval_status, time_in, time_out, pm_time_in, pm_time_out")
+      .in("approval_status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"]).or(OFFICIAL_DTR_FILTER),
   ]);
 
-  const studentList = students ?? [];
-  const dtrList = allDtr ?? [];
+  if (studentError || dtrError) throw new Error("Could not load attendance statistics. Please try again.");
 
-  const totalRecords = dtrList.length;
-  const pendingCount = dtrList.filter((d) => d.approval_status === "PENDING").length;
+  const studentList = await withVerifiedCompletedHours(students ?? []);
+  const studentIds = new Set(studentList.map((s) => s.id));
+  const dtrList = (allDtr ?? []).filter((d) => studentIds.has(d.student_id));
+
+  const totalRecords = dtrList.filter(hasAttendancePunches).length;
   const lateCount = dtrList.filter((d) => d.status === "LATE").length;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="DTR Monitoring"
-        description="Overview of all student daily time records grouped by student."
+        description="Official attendance records verified by supervisors and approved OJT hours."
       />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Students" value={studentList.length} icon={Users} />
-        <StatCard label="Total DTR Entries" value={totalRecords} icon={Clock} />
-        <StatCard label="Pending Approval" value={pendingCount} icon={AlertCircle} tone="warning" />
-        <StatCard label="Late Entries" value={lateCount} icon={TrendingUp} tone="danger" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Link href="/admin/dtr-monitoring/view/total" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Total Students" value={studentList.length} icon={Users} className="h-full transition group-hover:border-primary/40 group-hover:shadow-md [&_p:first-child]:whitespace-normal" />
+        </Link>
+        <Link href="/admin/dtr-monitoring/view/entries" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Approved DTR Entries" value={totalRecords} icon={Clock} className="h-full transition group-hover:border-primary/40 group-hover:shadow-md [&_p:first-child]:whitespace-normal" />
+        </Link>
+        <Link href="/admin/dtr-monitoring/view/late" className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+          <StatCard label="Verified Late Entries" value={lateCount} icon={TrendingUp} tone="danger" className="h-full transition group-hover:border-primary/40 group-hover:shadow-md [&_p:first-child]:whitespace-normal" />
+        </Link>
       </div>
 
-      <div className="space-y-4">
-        {studentList.map((student) => (
-          <Card key={student.id} className="p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-semibold">
-                    {student.last_name}, {student.first_name}
-                  </h3>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      student.status === "ONGOING"
-                        ? "bg-blue-100 text-blue-700"
-                        : student.status === "COMPLETED"
-                        ? "bg-green-100 text-green-700"
-                        : "bg-gray-100 text-gray-700"
-                    }`}
-                  >
-                    {student.status.replace("_", " ")}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {student.student_id} &bull; {student.course} &bull; {student.company_name ?? "No company"}
-                </p>
-                <p className="mt-1 text-sm">
-                  <span className="text-muted-foreground">Hours:</span>{" "}
-                  <span className="font-medium">{formatHours(student.completed_hours)} / {formatHours(student.required_hours)}</span>
-                </p>
-              </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/admin/students/${student.id}`}>View Details</Link>
-              </Button>
-            </div>
-          </Card>
-        ))}
+      <HolidayCalendarSection />
 
-        {studentList.length === 0 && (
-          <div className="rounded-xl border border-dashed p-12 text-center">
-            <Users className="mx-auto h-10 w-10 text-muted-foreground" />
-            <h3 className="mt-3 text-lg font-medium">No Students Found</h3>
-          </div>
-        )}
-      </div>
+      <Card className="overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+          <h2 className="font-semibold">Student attendance</h2>
+          <span className="text-xs text-muted-foreground">{studentList.length} student{studentList.length === 1 ? "" : "s"}</span>
+        </div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="pl-5">Student</TableHead>
+              <TableHead>Course</TableHead>
+              <TableHead>Company</TableHead>
+              <TableHead className="min-w-[200px]">Approved Hours</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="pr-5 text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {studentList.map((student) => {
+              const progress = student.required_hours > 0
+                ? Math.min(100, Math.max(0, student.completed_hours / student.required_hours * 100))
+                : 0;
+              return (
+                <TableRow key={student.id}>
+                  <TableCell className="py-4 pl-5">
+                    <p className="font-semibold">{student.last_name}, {student.first_name}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{student.student_id}</p>
+                  </TableCell>
+                  <TableCell>{student.course}</TableCell>
+                  <TableCell className="max-w-[320px] min-w-[180px] whitespace-normal text-muted-foreground">
+                    {student.company_name ?? "Not assigned"}
+                  </TableCell>
+                  <TableCell>
+                    <div className="max-w-[210px] space-y-2">
+                      <p className="text-sm tabular-nums">
+                        <span className="font-medium">{formatHours(student.completed_hours)}</span>
+                        <span className="text-xs text-muted-foreground"> / {formatHours(student.required_hours)}</span>
+                      </p>
+                      <Progress value={progress} className="h-1.5" aria-label={`OJT hours completed for ${student.first_name} ${student.last_name}`} />
+                    </div>
+                  </TableCell>
+                  <TableCell><StatusBadge status={student.status} /></TableCell>
+                  <TableCell className="pr-5 text-right">
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/admin/students/${student.id}`} aria-label={`View details for ${student.first_name} ${student.last_name}`}>View Details</Link>
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+            {studentList.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">No students found.</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
     </div>
   );
 }

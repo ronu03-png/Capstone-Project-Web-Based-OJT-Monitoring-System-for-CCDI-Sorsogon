@@ -1,4 +1,7 @@
 "use server";
+import { OFFICIAL_DTR_FILTER } from "@/lib/attendance";
+import { approvedDtrHours } from "@/lib/ojt-hours";
+import { getApprovedHoursRecords, withVerifiedCompletedHours } from "@/services/ojt-hours";
 import { supabaseAdmin } from "@/lib/db/supabase";
 
 export async function getAdminStudentList({
@@ -18,7 +21,7 @@ export async function getAdminStudentList({
   page?: number;
   pageSize?: number;
 }) {
-  let query = supabaseAdmin.from("students").select("*", { count: "exact" });
+  let query = supabaseAdmin.from("students").select("*, user:users!students_user_id_fkey(avatar_url)", { count: "exact" });
 
   if (search) {
     query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,student_id.ilike.%${search}%`);
@@ -48,11 +51,12 @@ export async function getAdminStudentList({
   const { count: completedCount } = await supabaseAdmin.from("students").select("*", { count: "exact", head: true }).eq("status", "COMPLETED");
 
   return {
-    students: (students ?? []).map((s) => ({
+    students: (await withVerifiedCompletedHours(students ?? [])).map((s) => ({
       id: s.id,
       studentId: s.student_id,
       firstName: s.first_name,
       lastName: s.last_name,
+      avatarUrl: s.user?.avatar_url ?? null,
       course: s.course,
       yearLevel: s.year_level,
       section: s.section,
@@ -79,7 +83,7 @@ export async function getAdminStudentList({
 }
 
 export async function getStudentDetail(id: string) {
-  const { data: student, error } = await supabaseAdmin.from("students").select("*").eq("id", id).single();
+  const { data: student, error } = await supabaseAdmin.from("students").select("*, user:users!students_user_id_fkey(phone, avatar_url)").eq("id", id).single();
   if (error || !student) return null;
 
   const [
@@ -88,23 +92,38 @@ export async function getStudentDetail(id: string) {
     { data: tasks },
     { data: ojtEvaluations },
   ] = await Promise.all([
-    supabaseAdmin.from("dtr_records").select("*").eq("student_id", id).order("date", { ascending: false }),
-    supabaseAdmin.from("weekly_reports").select("*, activities:weekly_report_activities(*)").eq("student_id", id).order("week_number", { ascending: true }),
-    supabaseAdmin.from("tasks").select("*").eq("student_id", id).order("created_at", { ascending: false }),
+    supabaseAdmin
+      .from("dtr_records")
+      .select("*")
+      .eq("student_id", id)
+      .in("approval_status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"]).or(OFFICIAL_DTR_FILTER)
+      .order("date", { ascending: false }),
+    supabaseAdmin
+      .from("weekly_reports")
+      .select("*, activities:weekly_report_activities(*)")
+      .eq("student_id", id)
+      .in("status", ["SUPERVISOR_APPROVED", "ADMIN_APPROVED"])
+      .order("week_number", { ascending: true }),
+    supabaseAdmin.from("tasks").select("*").eq("student_id", id).eq("status", "COMPLETED").order("created_at", { ascending: false }),
     supabaseAdmin.from("ojt_evaluations").select("*").eq("student_id", id).order("evaluation_date", { ascending: false }),
   ]);
 
+  const verifiedDtr = await getApprovedHoursRecords([id]);
+  const completedHours = approvedDtrHours(verifiedDtr, id);
+
   return {
     ...student,
+    completed_hours: completedHours,
     userId: student.user_id,
     studentId: student.student_id,
     firstName: student.first_name,
     lastName: student.last_name,
     yearLevel: student.year_level,
     section: student.section,
-    contactNumber: student.contact_number,
+    contactNumber: student.user?.phone ?? student.contact_number,
+    avatarUrl: student.user?.avatar_url ?? null,
     requiredHours: student.required_hours,
-    completedHours: student.completed_hours,
+    completedHours,
     companyName: student.company_name,
     companyAddress: student.company_address,
     designation: student.designation,
@@ -129,8 +148,8 @@ export async function getStudentDetail(id: string) {
       weekStartDate: w.week_start_date,
       weekEndDate: w.week_end_date,
       totalHours: w.total_hours,
+      verifiedHours: approvedDtrHours(verifiedDtr, id, w.week_start_date, w.week_end_date),
       supervisorApprovedAt: w.supervisor_approved_at,
-      adminApprovedAt: w.admin_approved_at,
       rejectedAt: w.rejected_at,
       rejectionReason: w.rejection_reason,
       activities: (w.activities ?? []).map((a) => ({

@@ -29,37 +29,45 @@ export async function requestPasswordResetAction(
 
   const { data: user, error } = await supabaseAdmin
     .from("users")
-    .select("id, email, status")
+    .select("id, email, username, first_name, last_name, status")
     .or(`email.eq.${identifier},username.eq.${identifier}`)
     .single();
 
   if (error || !user || user.status !== "ACTIVE") {
+    // Always return success to prevent user enumeration
     return { success: true };
   }
 
-  const token = randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
+  // Notify all admins that a password reset has been requested
+  const { data: admins } = await supabaseAdmin
+    .from("users")
+    .select("id")
+    .eq("role", "ADMIN")
+    .eq("status", "ACTIVE");
 
-  await supabaseAdmin.from("password_reset_tokens").insert({
-    user_id: user.id,
-    token,
-    expires_at: expiresAt,
-  });
+  const adminIds = (admins ?? []).map((a) => a.id);
+  const userDisplay = `${user.first_name} ${user.last_name}` || user.email || user.username || identifier;
 
-  const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/reset-password?token=${token}`;
-  console.log(`[password-reset] Reset link for ${user.email}: ${resetUrl}`);
+  if (adminIds.length) {
+    const notifications = adminIds.map((adminId) => ({
+      user_id: adminId,
+      category: "SYSTEM",
+      title: "Password Reset Requested",
+      message: `${userDisplay} (${user.email ?? user.username ?? identifier}) has requested a password reset.`,
+      link: "/admin/users",
+    }));
+    await supabaseAdmin.from("notifications").insert(notifications);
+  }
 
   await logAudit({
     userId: user.id,
     action: "PASSWORD_RESET_REQUESTED",
     entityType: "User",
     entityId: user.id,
+    description: `${userDisplay} requested a password reset (admin notification sent to ${adminIds.length} admin${adminIds.length !== 1 ? "s" : ""}).`,
   });
 
-  return {
-    success: true,
-    devResetUrl: process.env.NODE_ENV !== "production" ? resetUrl : undefined,
-  };
+  return { success: true };
 }
 
 export async function resetPasswordAction(

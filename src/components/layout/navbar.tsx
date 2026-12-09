@@ -7,20 +7,16 @@ import type { NavItem } from "@/lib/nav-config";
 import { ROLE_BASE_PATH } from "@/lib/roles";
 import { Input } from "@/components/ui/input";
 import { ProfileMenu, type ProfileMenuUser } from "@/components/layout/profile-menu";
-import { NotificationBell, type NotificationPreview } from "@/components/layout/notification-bell";
+import { NotificationBell } from "@/components/layout/notification-bell";
 
 export function Navbar({
   navItems,
   user,
-  notifications,
-  unreadCount,
   onMenuClick,
   onToggleCollapse,
 }: {
   navItems: NavItem[];
   user: ProfileMenuUser;
-  notifications: NotificationPreview[];
-  unreadCount: number;
   onMenuClick: () => void;
   onToggleCollapse: () => void;
 }) {
@@ -30,7 +26,7 @@ export function Navbar({
   );
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b bg-card px-4 sm:px-6">
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b bg-card/95 px-4 shadow-[0_1px_8px_-4px_rgba(15,50,96,0.15)] backdrop-blur-md sm:px-6">
       <button
         type="button"
         className="cursor-pointer text-muted-foreground hover:text-foreground lg:hidden"
@@ -49,7 +45,7 @@ export function Navbar({
       </button>
 
       <h1 className="truncate text-base font-semibold text-foreground">
-        {current?.label ?? "Dashboard"}
+        {current?.label ?? (pathname.endsWith("/settings") ? "Settings" : "Dashboard")}
       </h1>
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-3">
@@ -58,8 +54,6 @@ export function Navbar({
           <Input placeholder="Search..." className="w-44 pl-8 lg:w-64" aria-label="Search" />
         </div>
         <NotificationBell
-          notifications={notifications}
-          unreadCount={unreadCount}
           viewAllHref={`${ROLE_BASE_PATH[user.role]}/notifications`}
         />
         <ProfileMenu user={user} />

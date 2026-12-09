@@ -1,90 +1,53 @@
+import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { ROLE_LABELS } from "@/lib/roles";
-
+import { displayPreferences, TEXT_SIZE_COOKIE, MOTION_COOKIE } from "@/lib/display-preferences";
 import { PageHeader } from "@/components/shared/page-header";
 import { ChartCard } from "@/components/shared/chart-card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { initialsOf } from "@/lib/format";
-import { Separator } from "@/components/ui/separator";
 import { AvatarUpload } from "@/components/shared/avatar-upload";
+import { PersonalInformationForm } from "@/components/shared/personal-information-form";
+import { AppearanceSettings } from "@/components/shared/appearance-settings";
+import { PasswordChangeForm } from "@/components/shared/password-change-form";
+import { Palette, UserRound, ShieldCheck } from "lucide-react";
 
-export async function SettingsPage({ basePath }: { basePath: string }) {
+export async function SettingsPage() {
   const user = await getCurrentUser();
   const fullName = `${user.firstName} ${user.lastName}`;
+  const cookieStore = await cookies();
+  const preferences = displayPreferences(cookieStore.get(TEXT_SIZE_COOKIE)?.value, cookieStore.get(MOTION_COOKIE)?.value);
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Settings"
-        description="Manage your account preferences and profile."
-      />
-
-      <ChartCard title="Profile" description="Your personal information">
-        <div className="flex items-center gap-4">
-          <Avatar className="size-16">
-            <AvatarImage src={user.avatarUrl ?? undefined} alt={fullName} />
-            <AvatarFallback className="text-lg">{initialsOf(user.firstName, user.lastName)}</AvatarFallback>
-          </Avatar>
-          <div>
-            <p className="text-base font-medium text-foreground">{fullName}</p>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
-            <p className="text-xs text-muted-foreground">{ROLE_LABELS[user.role]}</p>
-            <div className="mt-2">
-              <AvatarUpload />
+      <PageHeader title="Settings" description="Customize your display, update your profile, and secure your account." />
+      <Tabs defaultValue="appearance" className="max-w-5xl space-y-5">
+        <TabsList className="grid h-auto w-full grid-cols-3 border p-1 sm:max-w-lg">
+          <TabsTrigger value="appearance" className="py-2.5"><Palette aria-hidden="true" />Appearance</TabsTrigger>
+          <TabsTrigger value="profile" className="py-2.5"><UserRound aria-hidden="true" />Profile</TabsTrigger>
+          <TabsTrigger value="security" className="py-2.5"><ShieldCheck aria-hidden="true" />Security</TabsTrigger>
+        </TabsList>
+        <TabsContent value="appearance">
+          <ChartCard title="Appearance & Accessibility" description="Choose a comfortable display. Changes apply immediately.">
+            <AppearanceSettings initialTextSize={preferences.textSize} initialReducedMotion={preferences.reducedMotion} />
+          </ChartCard>
+        </TabsContent>
+        <TabsContent value="profile" className="space-y-5">
+          <ChartCard title="Profile Photo" description="Your photo helps identify your account.">
+            <div className="flex flex-wrap items-center gap-4">
+              <Avatar className="size-16"><AvatarImage src={user.avatarUrl ?? undefined} alt={fullName} /><AvatarFallback className="text-lg">{initialsOf(user.firstName, user.lastName)}</AvatarFallback></Avatar>
+              <div className="min-w-0"><p className="font-semibold">{fullName}</p><p className="text-sm text-muted-foreground">{ROLE_LABELS[user.role]}</p><div className="mt-2"><AvatarUpload /></div></div>
             </div>
-          </div>
-        </div>
-      </ChartCard>
-
-      <ChartCard title="Personal Information" description="Update your personal details">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="firstName">First Name</Label>
-            <Input id="firstName" defaultValue={user.firstName} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="lastName">Last Name</Label>
-            <Input id="lastName" defaultValue={user.lastName} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" type="email" defaultValue={user.email} />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="phone">Phone</Label>
-            <Input id="phone" defaultValue={user.phone ?? ""} />
-          </div>
-        </div>
-        <Separator className="my-4" />
-        <div className="flex justify-end">
-          <Button>Save Changes</Button>
-        </div>
-      </ChartCard>
-
-      <ChartCard title="Security" description="Manage your password and security settings">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="currentPassword">Current Password</Label>
-            <Input id="currentPassword" type="password" />
-          </div>
-          <div />
-          <div className="space-y-2">
-            <Label htmlFor="newPassword">New Password</Label>
-            <Input id="newPassword" type="password" />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="confirmPassword">Confirm Password</Label>
-            <Input id="confirmPassword" type="password" />
-          </div>
-        </div>
-        <Separator className="my-4" />
-        <div className="flex justify-end">
-          <Button>Update Password</Button>
-        </div>
-      </ChartCard>
+          </ChartCard>
+          <ChartCard title="Personal Information" description="Keep your name, email address, and contact number up to date.">
+            <PersonalInformationForm gmailAddress={user.gmailAddress} user={{ firstName: user.firstName, lastName: user.lastName, email: user.email, phone: user.phone }} />
+          </ChartCard>
+        </TabsContent>
+        <TabsContent value="security">
+          <ChartCard title="Change Password" description="Confirm your current password before choosing a new one."><PasswordChangeForm /></ChartCard>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

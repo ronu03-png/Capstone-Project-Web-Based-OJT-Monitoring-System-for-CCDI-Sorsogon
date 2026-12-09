@@ -38,12 +38,11 @@ export const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   ],
   ADMIN: [
     { label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
-    { label: "Students", href: "/admin/students", icon: Users },
+    { label: "Student OJT Records", href: "/admin/students", icon: Users },
     { label: "Companies", href: "/admin/companies", icon: Building2 },
-    { label: "OJT Records", href: "/admin/ojt-records", icon: GraduationCap },
     { label: "DTR Monitoring", href: "/admin/dtr-monitoring", icon: CalendarClock },
     { label: "Accomplishment Reports", href: "/admin/accomplishment-reports", icon: ClipboardList },
     { label: "Reports", href: "/admin/reports", icon: BarChart3 },
-    { label: "User Management", href: "/admin/users", icon: UserPlus },
+    { label: "Account Administration", href: "/admin/users", icon: UserPlus },
   ],
 };

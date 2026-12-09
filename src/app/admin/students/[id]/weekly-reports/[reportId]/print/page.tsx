@@ -13,7 +13,7 @@ export default async function AdminWeeklyReportPrintPage({
   const user = await getCurrentUser();
   if (user.role !== "ADMIN") redirect("/unauthorized");
 
-  const { reportId } = await params;
+  const { id, reportId } = await params;
   const report = await getWeeklyReportByIdAdmin(reportId);
   if (!report || !report.student) notFound();
 
@@ -28,7 +28,7 @@ export default async function AdminWeeklyReportPrintPage({
 
   return (
     <div className="mx-auto max-w-[800px] p-6 print:p-0">
-      <PrintActions reportId={reportId} />
+      <PrintActions reportId={reportId} backHref={`/admin/students/${id}`} />
 
       <div id="weekly-report-document" className="bg-white p-6 print:p-0">
         {/* Header */}

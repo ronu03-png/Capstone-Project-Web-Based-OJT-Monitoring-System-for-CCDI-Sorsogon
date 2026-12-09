@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { updateCompanyAction } from "../../actions";
+import { updateCompanyAction, deleteCompanyAction } from "../../actions";
+import { CompanyLocationFields } from "../../location-fields";
+import { ContactNumberField } from "@/components/shared/contact-number-field";
+import { SchoolPlacementField } from "../../school-placement-field";
 
 const INDUSTRIES = [
   "Government / Public Sector",
@@ -34,6 +37,7 @@ type Company = {
   industry: string | null;
   contact_number: string | null;
   email: string | null;
+  is_school_placement: boolean;
 };
 
 export function CompanyEditForm({ company }: { company: Company }) {
@@ -46,13 +50,18 @@ export function CompanyEditForm({ company }: { company: Company }) {
     setLoading(true);
     setMessage(null);
 
-    const formData = new FormData(e.currentTarget);
-    const result = await updateCompanyAction(formData);
-    setLoading(false);
-    if (result?.error) {
-      setMessage({ type: "error", text: result.error });
-    } else {
-      router.push("/admin/companies");
+    try {
+      const formData = new FormData(e.currentTarget);
+      const result = await updateCompanyAction(formData);
+      if (result?.error) {
+        setMessage({ type: "error", text: result.error });
+      } else {
+        router.push("/admin/companies");
+      }
+    } catch {
+      setMessage({ type: "error", text: "Connection failed. Please check your network and try again." });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -81,17 +90,7 @@ export function CompanyEditForm({ company }: { company: Company }) {
           <Input id="address" name="address" defaultValue={company.address ?? ""} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="location">Location</Label>
-          <select
-            id="location"
-            name="location"
-            defaultValue={company.location ?? ""}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-          >
-            <option value="">Select location...</option>
-            <option value="Sorsogon City">Sorsogon City</option>
-            <option value="Outside Sorsogon">Outside Sorsogon</option>
-          </select>
+          <CompanyLocationFields idPrefix="edit-company" defaultValue={company.location ?? ""} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="industry">Industry *</Label>
@@ -108,22 +107,49 @@ export function CompanyEditForm({ company }: { company: Company }) {
             ))}
           </select>
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="contactNumber">Contact Number</Label>
-          <Input id="contactNumber" name="contactNumber" defaultValue={company.contact_number ?? ""} />
-        </div>
+        <ContactNumberField id="edit-company-contact" defaultValue={company.contact_number ?? ""} />
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
           <Input id="email" name="email" type="email" defaultValue={company.email ?? ""} />
         </div>
+        <div className="sm:col-span-2"><SchoolPlacementField defaultChecked={company.is_school_placement} /></div>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={loading}>
           {loading ? "Saving..." : "Save Changes"}
         </Button>
         <Button type="button" variant="outline" onClick={() => router.push("/admin/companies")}>
           Cancel
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={loading}
+          onClick={async () => {
+            const confirmed = window.confirm(
+              `Are you sure you want to delete "${company.name}"?\n\nThis action cannot be undone. If students are assigned to this company, deletion will be blocked.`
+            );
+            if (!confirmed) return;
+            setLoading(true);
+            setMessage(null);
+            try {
+              const fd = new FormData();
+              fd.set("id", company.id);
+              const result = await deleteCompanyAction(fd);
+              if (result?.error) {
+                setMessage({ type: "error", text: result.error });
+              } else {
+                router.push("/admin/companies");
+              }
+            } catch {
+              setMessage({ type: "error", text: "Connection failed. Please check your network and try again." });
+            } finally {
+              setLoading(false);
+            }
+          }}
+        >
+          Delete Company
         </Button>
       </div>
     </form>

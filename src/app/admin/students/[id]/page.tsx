@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import {
   ArrowLeft, Building2, Calendar, CheckCircle2, ClipboardCheck, Clock,
-  FileText, GraduationCap, ListChecks, MapPin, Pencil, Printer, Star, TrendingUp, User, RotateCcw,
+  FileText, ListChecks, Pencil, Printer, Star, TrendingUp, User, RotateCcw,
 } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/auth/dal";
@@ -12,12 +12,14 @@ import { formatDate, formatHours } from "@/lib/format";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { ServerActionForm } from "@/components/shared/server-action-form";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deployStudentAction, resetAccountAction } from "../actions";
+import { StudentProfileCard } from "./student-profile-card";
+import { AdjustmentHistory } from "@/components/attendance/adjustment-history";
 
 export default async function AdminStudentDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -31,9 +33,6 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
     .from("companies")
     .select("id, name")
     .order("name", { ascending: true });
-
-  const remainingHours = Math.max(0, student.requiredHours - student.completedHours);
-  const progressPct = Math.min(100, (student.completedHours / student.requiredHours) * 100);
 
   const presentCount = student.dtrRecords.filter((r) => r.status === "PRESENT").length;
   const lateCount = student.dtrRecords.filter((r) => r.status === "LATE").length;
@@ -56,44 +55,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
         }
       />
 
-      {/* Hero Card */}
-      <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-primary/10 to-primary/5 p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary/20">
-              <User className="h-8 w-8 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-2xl font-bold">{student.firstName} {student.lastName}</h1>
-                <StatusBadge status={student.status} className="text-xs" />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                <span className="inline-flex items-center gap-1"><GraduationCap className="h-3.5 w-3.5" />{student.studentId}</span>
-                <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" />{student.course} — Year {student.yearLevel}{student.section ? ` ${student.section}` : ""}</span>
-                {student.companyName && <span className="inline-flex items-center gap-1"><Building2 className="h-3.5 w-3.5" />{student.companyName}</span>}
-                {student.designation && <span className="inline-flex items-center gap-1"><Star className="h-3.5 w-3.5" />{student.designation}</span>}
-              </div>
-            </div>
-            <div className="hidden text-right sm:block">
-              <p className="text-xs text-muted-foreground">Contact</p>
-              <p className="text-sm font-medium">{student.contactNumber ?? "—"}</p>
-            </div>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg border bg-card/60 px-4 py-2 text-sm">
-            <span className="inline-flex items-center gap-1 text-muted-foreground"><Calendar className="h-3.5 w-3.5" />{student.startDate ? formatDate(student.startDate) : "No start date"}</span>
-            <span className="text-muted-foreground">→</span>
-            <span className="inline-flex items-center gap-1 text-muted-foreground">{student.expectedEndDate ? formatDate(student.expectedEndDate) : "No end date"}</span>
-          </div>
-        </div>
-        <div className="border-t px-6 py-4">
-          <div className="mb-1 flex items-center justify-between text-sm">
-            <span className="font-medium">OJT Progress</span>
-            <span className="text-muted-foreground">{progressPct.toFixed(1)}% complete &middot; {formatHours(remainingHours)} remaining</span>
-          </div>
-          <Progress value={progressPct} className="h-3" />
-        </div>
-      </Card>
+      <StudentProfileCard student={student} />
 
       {/* Deployment & Actions */}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -115,29 +77,29 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
               </div>
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
-                <span>Supervisor: {student.supervisorName ?? "—"}</span>
+                <span><span className="text-muted-foreground">Supervisor:</span> <span className="font-semibold">{student.supervisorName ?? "-"}</span></span>
               </div>
               <div className="flex items-center gap-2">
                 <Star className="h-4 w-4 text-muted-foreground" />
-                <span>Designation: {student.designation ?? "—"}</span>
+                <span><span className="text-muted-foreground">Designation:</span> <span className="font-medium">{student.designation ?? "-"}</span></span>
               </div>
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span>Start: {formatDate(student.startDate)}</span>
+                <span><span className="text-muted-foreground">Start:</span> <span className="font-medium">{formatDate(student.startDate)}</span></span>
               </div>
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-muted-foreground" />
-                <span>Expected End: {formatDate(student.expectedEndDate)}</span>
+                <span><span className="text-muted-foreground">Expected End:</span> <span className="font-medium">{formatDate(student.expectedEndDate)}</span></span>
               </div>
               {student.scheduleTimeIn && (
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span>Schedule: {student.scheduleTimeIn} - {student.scheduleTimeOut}</span>
+                  <span><span className="text-muted-foreground">Schedule:</span> <span className="font-medium">{student.scheduleTimeIn} - {student.scheduleTimeOut}</span></span>
                 </div>
               )}
             </div>
           ) : (
-            <form action={async (fd) => { await deployStudentAction(fd); }} className="space-y-3">
+            <ServerActionForm action={deployStudentAction} className="space-y-3">
               <input type="hidden" name="studentId" value={student.id} />
               <div>
                 <label className="text-xs text-muted-foreground">Company</label>
@@ -179,22 +141,22 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
               <Button type="submit" size="sm" className="w-full">
                 Deploy Student
               </Button>
-            </form>
+            </ServerActionForm>
           )}
         </Card>
 
         {/* Account Reset */}
         <Card className="p-5">
           <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Account Actions</h3>
-          <form action={async (fd) => { await resetAccountAction(fd); }} className="space-y-3">
+          <ServerActionForm action={resetAccountAction} className="space-y-3">
             <input type="hidden" name="userId" value={student.userId} />
             <p className="text-sm text-muted-foreground">
               Reset this student&apos;s password to the default (<strong>Password123!</strong>).
             </p>
             <Button type="submit" variant="destructive" size="sm">
-              <RotateCcw className="mr-1 h-4 w-4" /> Reset Account
+              <RotateCcw className="mr-1 h-4 w-4" /> Reset Password
             </Button>
-          </form>
+          </ServerActionForm>
         </Card>
       </div>
 
@@ -235,7 +197,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
                     <TableCell>{dtr.timeOut ? new Date(dtr.timeOut).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "--"}</TableCell>
                     <TableCell>{dtr.totalHours.toFixed(2)}</TableCell>
                     <TableCell><StatusBadge status={dtr.status} /></TableCell>
-                    <TableCell className="text-muted-foreground max-w-[200px] truncate">{dtr.remarks ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground max-w-[320px] whitespace-normal">{dtr.remarks ?? ""}<AdjustmentHistory entries={dtr.attendance_adjustments} /></TableCell>
                   </TableRow>
                 ))}
                 {student.dtrRecords.length === 0 && <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground">No DTR entries recorded yet.</TableCell></TableRow>}
@@ -253,7 +215,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
                   <div><h3 className="font-semibold">Week {report.weekNumber}</h3><p className="text-xs text-muted-foreground">{formatDate(report.weekStartDate)} — {formatDate(report.weekEndDate)}</p></div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-sm font-medium">{report.totalHours.toFixed(1)} hrs</span>
+                  <span className="text-sm font-medium">Reported: {formatHours(report.totalHours)} · Verified DTR: {formatHours(report.verifiedHours)}</span>
                   <StatusBadge status={report.status} />
                   <Button asChild variant="ghost" size="sm"><Link href={`/admin/students/${id}/weekly-reports/${report.id}/print`} target="_blank"><Printer className="h-4 w-4" /></Link></Button>
                 </div>
@@ -270,7 +232,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
               )}
             </Card>
           ))}
-          {student.weeklyReports.length === 0 && <Card className="p-8 text-center"><FileText className="mx-auto h-10 w-10 text-muted-foreground/40" /><p className="mt-3 text-sm text-muted-foreground">No weekly reports submitted yet.</p></Card>}
+          {student.weeklyReports.length === 0 && <Card className="p-8 text-center"><FileText className="mx-auto h-10 w-10 text-muted-foreground/40" /><p className="mt-3 text-sm text-muted-foreground">No approved weekly reports yet.</p></Card>}
         </TabsContent>
 
         <TabsContent value="evaluation" className="space-y-3">
@@ -304,11 +266,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
 
         <TabsContent value="tasks" className="space-y-3">
           {student.tasks.length > 0 && (
-            <div className="grid grid-cols-3 gap-3">
-              <Card className="p-3 text-center"><p className="text-lg font-bold text-green-600">{completedTasks}</p><p className="text-xs text-muted-foreground">Completed</p></Card>
-              <Card className="p-3 text-center"><p className="text-lg font-bold text-blue-600">{student.tasks.filter((t) => t.status === "ONGOING").length}</p><p className="text-xs text-muted-foreground">Ongoing</p></Card>
-              <Card className="p-3 text-center"><p className="text-lg font-bold text-orange-600">{student.tasks.filter((t) => t.status === "UNDONE").length}</p><p className="text-xs text-muted-foreground">Undone</p></Card>
-            </div>
+            <Card className="p-3"><p className="text-lg font-bold text-green-600">{completedTasks}</p><p className="text-xs text-muted-foreground">Completed tasks</p></Card>
           )}
           <Card>
             <Table>
@@ -322,7 +280,7 @@ export default async function AdminStudentDetailPage({ params }: { params: Promi
                     <TableCell className="text-muted-foreground">{task.skills_learned ?? "—"}</TableCell>
                   </TableRow>
                 ))}
-                {student.tasks.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">No tasks recorded.</TableCell></TableRow>}
+                {student.tasks.length === 0 && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">No completed tasks available.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </Card>
